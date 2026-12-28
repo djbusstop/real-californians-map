@@ -206,36 +206,35 @@ The synthetic-estimator approach has direct precedent in the small-area-estimati
 
 Raking is a benchmarking constraint standard in production small-area estimation (Rao & Molina 2015, §6.4). Using the EBLUP as the raking target rather than the direct estimate is what propagates the sampling-variance correction down to the tract level: noisy PUMS estimates for small-cohort PUMAs are stabilized toward the regression line before being distributed across tracts.
 
-#### MOE-weighted raking
+#### Why margins of error do not weight the allocation
 
-The published ACS tract estimates the regression uses as inputs carry margins of error that, for narrow demographic cells, can be a substantial fraction of the published point estimate. The per-marginal reliability summary (described in the Diagnostics section) makes this concrete: for several cohorts more than half of the contributing tracts fall in the Census Bureau's *unreliable* band (CV ≥ 40%). Treating those tracts' marginal counts as if they were exact inputs to the within-PUMA share calculation would let measurement noise drive dot placement.
+Each tract's share is scaled by one constant factor per PUMA and nothing else. From May to December 2026 the pipeline also multiplied each share by the inverse of its MOE-propagated variance, `1 / (SE(t)² + ε)`, intending to trust noisy tracts less. That step was removed because it moved cohort members away from the tracts where the model predicted most of them.
 
-Step 4 therefore weights each tract's predicted share by the inverse of its MOE-propagated prediction variance before raking. For each tract *t*:
+**The mechanism.** The margin of error of a count grows with the count. If `SE(t)²` grows as `x(t)^b`, a share weighted by `1 / SE(t)²` grows only as `x(t)^(1−b)`, so for `b > 1` a tract with more of a marginal receives *less*. Across ten marginals (log-log fit over tracts with an estimate above 20), *b* was between 1.12 and 1.47. A tract at the 90th percentile of a marginal received 0.5 to 0.9 times the share of a tract at the 10th percentile, where its count implied 4 to 21 times.
 
-```
-SE(t)² = Σ_k (β_raw_k)² · (MOE_k(t) / 1.645)²
-weight(t) = 1 / (SE(t)² + ε)
-weighted_share(t) = max(predict(t), 0) · weight(t)
-tract_score(t, s) = ŷ_FH_p · weighted_share(t) / Σ_{t'∈T(p)} weighted_share(t')
-```
+**Known-answer benchmark.** `data-pipeline/tests/benchmark_allocation.py` hides counts that are published by tract, allocates their PUMA totals using other marginals, and compares the result with the published counts. Share of each count placed in the wrong tract:
 
-where MOE_k(t) is the ACS-published 90% margin of error on the k-th marginal at tract *t*, 1.645 is the corresponding z-score (Census Bureau 2020, ch. 7), and ε is a small numerical safeguard against divide-by-zero for tracts where every marginal MOE is published as 0 (controlled totals). Population (k = 0) is treated as having zero MOE because B01003 is a controlled total in ACS detailed tables, so its variance contribution is identically zero.
+| Hidden count | Population only | With MOE weighting | Without (current) |
+|---|---|---|---|
+| Spanish speakers | 18.9% | 39.2% | 7.2% |
+| Married couples with children | 9.1% | 36.3% | 8.7% |
+| SNAP households | 23.5% | 42.4% | 22.3% |
+| Public assistance households | 28.4% | 46.5% | 24.9% |
+| Electric-heated households | 42.6% | 52.7% | 36.2% |
+| Income $200k+ | 20.4% | 34.3% | 22.8% |
+| Transit commuters | 27.7% | 40.1% | 36.8% |
 
-The mathematical structure is **inverse-variance combination** (Cochran 1937, *Journal of the Royal Statistical Society* 4(1), 102–118; Hartung, Knapp & Sinha 2008, *Statistical Meta-Analysis with Applications*, Wiley): when one combines multiple noisy observations of related quantities, the textbook approach is to weight each by the inverse of its variance. Applied here, tracts whose marginals are precise contribute more to the within-PUMA share, and tracts whose marginals are mostly measurement noise contribute less. Mass shifts from noisy tracts to clean ones; the PUMA total is preserved by raking. The intervention is local to Step 4 and does not change the PUMA-level inference machinery (FH+EBLUP, SDR variance, bootstrap CIs, Conley SEs).
+Removing the weighting is better on every target. Income and transit are still allocated worse than by population alone: poorly chosen marginals remain a weakness that this change does not address.
 
-The motivation for this step is Spielman & Singleton (2015) and Spielman, Folch & Nagle (2014), which establish that ACS small-area MOEs are non-trivial and spatially patterned, and that ignoring them in geodemographic classification is methodologically indefensible. The previous version of this pipeline reported per-marginal reliability summaries without propagating them into allocation; this step closes that gap.
+**Basis in the literature.**
 
-**Why this approach was chosen.** Three alternatives were considered.
+- Raking multiplies all small-area estimates by one constant factor so that they sum to the larger-area total (Datta, Ghosh, Steorts & Maples 2009, p. 3, who call it the most popular benchmarking approach while noting that it is ad hoc). Per-tract weights depart from this.
+- Inverse-variance weighting is biased when an estimate is correlated with its weight (Hamman et al. 2018). That study concerns meta-analysis, so it supports the mechanism by analogy.
+- The established treatment of error in covariates adjusts the balance between the direct and model-based estimates, moving toward the direct estimate where covariate error is large (Ybarra & Lohr 2008, as described in You, Datta & Maples 2014, §2.2). There is no direct tract estimate in PUMS, so this could apply only to the PUMA-level step.
 
-*Disclosure only.* Report MOE-derived per-marginal reliability summaries in `model_summaries.json` (which the pipeline already does) but make no allocation change. The minimum-bar move; defensible but stops short of acting on the disclosure.
+**Limits of this evidence.** We found no publication that tests this exact formula. The benchmark's published counts are themselves survey estimates, and they are simpler targets than a cohort.
 
-*Inverse-variance weighted raking* (the chosen approach). A deterministic adjustment that downweights noisy tracts during within-PUMA share calculation, preserving the existing frequentist FH+ridge+raking architecture. Implementation is local to Step 4 and adds roughly one hundred lines of pipeline code. The methodological precedent (Cochran 1937 for the combination rule; Spielman & Singleton 2015 for the application) is well-established.
-
-*Bayesian propagation of MOE.* Treat each tract marginal as a posterior distribution centred on its point estimate, sample from these distributions, and run the regression-and-rake pipeline on samples. Report tract scores as posterior means with credible intervals (Datta & Ghosh 1991; You & Chapman 2006 on hierarchical Bayes Fay-Herriot). Most rigorous statistically; provides per-tract uncertainty intervals that could be surfaced on the map. The cost is a substantive methodological commitment, requiring a Bayesian sampling layer, defence of the prior structure (normal MOE around the point estimate; truncation at zero), and an epistemic reframing of the project's existing verification criterion (concordance with the author's imagined geography) into a Bayesian register (concordance with the author's imagined geography for most cohort-relevant tracts within the credible interval).
-
-The chosen approach is the middle path. It materially improves tract-level allocation precision for cohorts most affected by ACS marginal noise (bilingual_baddie, hill_people, crazy_person, and the apartment-density components of married_gays and queer_leftist), it is mathematically standard, and it preserves the project's existing frequentist methodological commitments without expansion. The Bayesian approach is documented here as a v2 direction for a project transitioning toward formal quantitative-cultural-geography publication or interactive uncertainty visualisation.
-
-Per-cohort, `model_summaries.json[cohort].moe_weighted_raking` records a boolean indicating whether the weighting was applied; it is `False` only for cohorts where MOE data is missing for one or more declared marginals (rare; mostly occurs when a marginal pull failed mid-run).
+Marginal MOEs are still reported per cohort (see Diagnostics). Carrying them through to per-tract uncertainty intervals, for example by sampling the marginals from their published error, remains a future direction.
 
 ### Diagnostics
 
@@ -263,7 +262,7 @@ For each cohort, `data/model_summaries.json` records:
 
   The reliability bands follow U.S. Census Bureau (2020) *Understanding and Using American Community Survey Data: What All Data Users Need to Know*, chapter 7. The motivation for surfacing these statistics is Spielman & Singleton (2015), which shows that the published ACS tract MOEs are large enough at small-area resolution that ignoring them is methodologically indefensible for any small-area classification using ACS data. The companion paper Spielman, Folch & Nagle (2014, *Social Science Research* 26, 147–160) characterises the spatial patterning of these errors and shows they are not random across census geographies.
 
-  This pipeline currently uses the published point estimates for regression and raking, and the reliability summary is a *disclosure step* rather than a filter. Tracts with high CV are not screened out of the small-area allocation; their reliability is reported per cohort in `model_summaries.json[cohort].marginal_reliability` so a reader can assess how much of the tract-level allocation rests on noisy marginals. A future-work extension would propagate the published MOEs into the tract-allocation step itself (Spielman & Singleton's "contextual approach"), either as observation weights in raking or as a Bayesian prior over tract marginals.
+  This pipeline currently uses the published point estimates for regression and raking, and the reliability summary is a *disclosure step* rather than a filter. Tracts with high CV are not screened out of the small-area allocation; their reliability is reported per cohort in `model_summaries.json[cohort].marginal_reliability` so a reader can assess how much of the tract-level allocation rests on noisy marginals. The MOEs do not weight the allocation, for the reasons given under Step 4.
 
 ### Diagnostics as calibration signals for the operationalization
 
@@ -433,14 +432,14 @@ Modifying a single condition in the configuration, re-running the pipeline (appr
 - Belsley, D. A., Kuh, E., & Welsch, R. E. (1980). *Regression Diagnostics: Identifying Influential Data and Sources of Collinearity*. Wiley.
 - Bester, C. A., Conley, T. G., & Hansen, C. B. (2011). Inference with dependent data using cluster covariance estimators. *Journal of Econometrics*, 165(2), 137–151.
 - Cliff, A. D., & Ord, J. K. (1981). *Spatial Processes: Models and Applications*. Pion.
-- Cochran, W. G. (1937). Problems arising in the analysis of a series of similar experiments. *Journal of the Royal Statistical Society*, 4(1), 102–118.
 - Conley, T. G. (1999). GMM estimation with cross sectional dependence. *Journal of Econometrics*, 92(1), 1–45.
+- Datta, G. S., Ghosh, M., Steorts, R., & Maples, J. (2009). *Bayesian Benchmarking with Applications to Small Area Estimation*. U.S. Census Bureau, Research Report Series (Statistics #2009-01).
 - Deming, W. E., & Stephan, F. F. (1940). On a least squares adjustment of a sampled frequency table when the expected marginal totals are known. *Annals of Mathematical Statistics*, 11(4), 427–444.
 - Efron, B., & Tibshirani, R. (1993). *An Introduction to the Bootstrap*. Chapman & Hall.
 - Fay, R. E., & Herriot, R. A. (1979). Estimates of income for small places: An application of James-Stein procedures to census data. *Journal of the American Statistical Association*, 74(366), 269–277.
 - Gonzalez, M. E. (1973). Use and evaluation of synthetic estimators. *Proceedings of the Social Statistics Section, American Statistical Association*, 33–36.
+- Hamman, E. A., Pappalardo, P., Bence, J. R., Peacor, S. D., & Osenberg, C. W. (2018). Bias in meta-analyses using Hedges' d. *Ecosphere*, 9(9), e02419.
 - Hanley, J. A., & McNeil, B. J. (1982). The meaning and use of the area under a receiver operating characteristic (ROC) curve. *Radiology*, 143(1), 29–36.
-- Hartung, J., Knapp, G., & Sinha, B. K. (2008). *Statistical Meta-Analysis with Applications*. Wiley.
 - Hastie, T., Tibshirani, R., & Friedman, J. (2009). *The Elements of Statistical Learning* (2nd ed.). Springer.
 - Hoerl, A. E., & Kennard, R. W. (1970). Ridge regression: Biased estimation for nonorthogonal problems. *Technometrics*, 12(1), 55–67.
 - Lawson, C. L., & Hanson, R. J. (1974). *Solving Least Squares Problems*. Prentice-Hall.
@@ -460,4 +459,6 @@ Modifying a single condition in the configuration, re-running the pipeline (appr
 - U.S. Census Bureau. (2023). *PUMS Accuracy of the Data*. American Community Survey documentation.
 - Williamson, P., Birkin, M., & Rees, P. H. (1998). The estimation of population microdata by using data from small area statistics and samples of anonymised records. *Environment and Planning A*, 30(5), 785–816.
 - Wolter, K. M. (2007). *Introduction to Variance Estimation* (2nd ed.). Springer.
+- Ybarra, L. M. R., & Lohr, S. L. (2008). Small area estimation when auxiliary information is measured with error. *Biometrika*, 95(4), 919–931.
+- You, J., Datta, G. S., & Maples, J. J. (2014). *Modeling Disability in Small Areas: An Area-Level Approach of Combining Two Surveys*. U.S. Census Bureau, Research Report Series (Statistics #2014-11).
 - Zadeh, L. A. (1983). A computational approach to fuzzy quantifiers in natural languages. *Computers & Mathematics with Applications*, 9(1), 149–184.

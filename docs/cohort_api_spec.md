@@ -283,8 +283,8 @@ The `tract_scores` value in the response is a nested object:
 ```
 
 Outer keys are 11-character census tract GEOIDs. Inner objects have a
-single key: the cohort id. Values are EBLUP estimates after MOE-weighted
-raking to tract level, rounded to one decimal place, float type.
+single key: the cohort id. Values are EBLUP estimates after raking
+to tract level, rounded to one decimal place, float type.
 
 Tracts with zero or undefined cohort presence are omitted (rather than
 included with a zero value) to keep the payload small.

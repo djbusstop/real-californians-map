@@ -92,8 +92,7 @@ scoring.py              Per-record scoring (operators, gates, fit), threshold-
                         based membership, PUMA aggregation with SDR variance
 sae.py                  Small-area estimation: ACS marginal fetching,
                         ridge+NNLS, Fay-Herriot EBLUP, Conley spatial HAC,
-                        bootstrap CIs, Moran's I, MOE-weighted within-PUMA
-                        raking
+                        bootstrap CIs, Moran's I, within-PUMA raking
 service.py              Orchestrator: ServerState (long-lived process state),
                         canonical_cohort_hash, score_one_cohort
 server.py               FastAPI HTTP layer
@@ -102,6 +101,8 @@ scripts/
   generate_clipped_tracts.py    Tract GeoJSON for the frontend
 tests/
   smoke_latency.py      End-to-end /score latency check
+  test_tract_allocation.py  Unit tests for within-PUMA allocation
+  benchmark_allocation.py   Allocation accuracy against known tract counts
 ```
 
 ## Where this fits in the project

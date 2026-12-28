@@ -4,7 +4,7 @@ Owns the statistical machinery that distributes PUMA-level cohort counts
 to census tracts: ACS marginal fetching, ridge+NNLS regression with
 LOOCV-selected lambda, Fay-Herriot EBLUP shrinkage (Prasad-Rao MoM),
 Conley spatial HAC standard errors, non-parametric percentile bootstrap
-CIs, Moran's I on residuals, and MOE-weighted within-PUMA raking. The
+CIs, Moran's I on residuals, and within-PUMA raking. The
 per-cohort orchestrator `_process_one_cohort_for_tracts` is the single
 entry point service.py calls per /score request.
 
@@ -198,11 +198,9 @@ def fetch_acs_tract_marginal(var: str) -> TractMarginal:
     tract estimates we want anyway, and the API serves them
     reliably.
 
-    Why MOEs are stored separately: downstream small-area allocation
-    weights tracts by inverse marginal variance (see Cochran 1937),
-    so we need both the point estimate and the published MOE per
-    tract. The full reliability disclosure follows Census Bureau
-    (2020) ACS Handbook, ch. 7.
+    Why MOEs are stored separately: the per-marginal reliability
+    disclosure needs both the point estimate and the published MOE
+    per tract. It follows Census Bureau (2020) ACS Handbook, ch. 7.
 
     The cache is skipped if the API returns an entirely-zero response — some
     detailed tables (e.g., B16001 detailed-language, B11009 same-sex partner
@@ -1020,7 +1018,7 @@ def _process_one_cohort_for_tracts(
         coefs = model["coefs"]
         # Back-transform standardized coefficients to raw units for tract-level
         # prediction. β_raw_k = β_std_k / σ_k. Index 0 is population, indices
-        # 1..K map onto marginals_list[0..K-1] and marginal_moes[0..K-1].
+        # 1..K map onto marginals_list[0..K-1].
         coefs_raw = [
             (coefs[k] / feature_stds[k]) if feature_stds[k] > 0 else 0.0
             for k in range(len(coefs))
@@ -1033,80 +1031,26 @@ def _process_one_cohort_for_tracts(
             pred = sum(c * x for c, x in zip(coefs_raw, raw_features))
             return max(pred, 0.0)
 
-        def prediction_se(t: str) -> float:
-            """MOE-propagated standard error of predict(t).
-
-            For pred(t) = Σ_k β_raw_k · x_k(t), with ACS published 90% MOE on
-            each x_k(t) and treating MOEs across distinct ACS table cells as
-            independent (standard inverse-variance combination, Cochran 1937;
-            Hartung, Knapp & Sinha 2008), the propagated variance is
-                Var(pred(t)) = Σ_k β_raw_k² · (MOE_k(t) / 1.645)²
-            where 1.645 is the 90%-CI z-score the Census Bureau publishes
-            against. Population (k=0) is treated as having zero MOE because
-            B01003 is a controlled total in ACS detailed tables.
-            """
-            if marginal_moes is None or len(marginal_moes) != len(marginals_list):
-                return 0.0
-            var = 0.0
-            for k, moe_dict in enumerate(marginal_moes):
-                moe = moe_dict.get(t, float("nan"))
-                if not np.isfinite(moe) or moe < 0:
-                    continue
-                sd_k = moe / ACS_MOE_Z90
-                # marginal_moes[k] is the MOE for marginals_list[k], which
-                # corresponds to coefs_raw[k + 1] (index 0 is population).
-                var += (coefs_raw[k + 1] ** 2) * (sd_k ** 2)
-            return float(np.sqrt(max(var, 0.0)))
-
-        # MOE-weighted raking. When MOEs are available for every declared
-        # marginal, weight each tract's predicted share by 1/(SE(t)² + ε)
-        # before raking to the EBLUP total. Tracts whose marginal cells carry
-        # large ACS sampling uncertainty contribute proportionally less to
-        # within-PUMA allocation; mass shifts to tracts where the predicted
-        # share rests on reliable marginal counts. The PUMA-level FH+EBLUP
-        # totals are unchanged. See Cochran (1937) for inverse-variance
-        # combination, Spielman & Singleton (2015) for the small-area-
-        # classification motivation, and METHODOLOGY.md "Step 4" for the full
-        # derivation and citation of the alternative Bayesian-propagation
-        # approach that was deliberately not chosen.
-        moe_weighted_raking = (
-            marginal_moes is not None
-            and len(marginal_moes) == len(marginals_list)
-            and len(marginals_list) > 0
-        )
-        # Small ε in 1/(SE² + ε) prevents divide-by-zero for tracts whose
-        # marginals all carry zero published MOE (controlled totals). Setting
-        # ε = 1.0 means a zero-SE tract receives weight = 1.0 rather than
-        # ±∞ relative to the rest of the PUMA; this is a numerical safeguard
-        # rather than a substantive choice (it does not pull data-driven
-        # estimates toward the noise floor).
-        SE_VAR_EPS = 1.0
-
+        # Margins of error deliberately do not weight the shares: they grow
+        # with the estimate, so weighting by them penalizes concentrated
+        # tracts. See METHODOLOGY.md, "Why margins of error do not weight the
+        # allocation".
         for puma, tract_geoids in tracts_by_puma.items():
             puma_score = raking_target(puma)
             if puma_score == 0:
                 continue
             raw = {t: predict(t) for t in tract_geoids}
-            if moe_weighted_raking:
-                weights = {
-                    t: 1.0 / (prediction_se(t) ** 2 + SE_VAR_EPS)
-                    for t in tract_geoids
-                }
-                weighted_raw = {t: raw[t] * weights[t] for t in tract_geoids}
-            else:
-                weighted_raw = raw
-            weighted_sum = sum(weighted_raw.values())
-            if weighted_sum <= 0:
+            raw_sum = sum(raw.values())
+            if raw_sum <= 0:
                 share = 1.0 / len(tract_geoids) if tract_geoids else 0
                 for t in tract_geoids:
                     cohort_tract_scores[t] = round(puma_score * share, 2)
             else:
-                factor = puma_score / weighted_sum
+                factor = puma_score / raw_sum
                 for t in tract_geoids:
-                    if weighted_raw[t] > 0:
-                        cohort_tract_scores[t] = round(weighted_raw[t] * factor, 2)
+                    if raw[t] > 0:
+                        cohort_tract_scores[t] = round(raw[t] * factor, 2)
 
-        model["moe_weighted_raking"] = moe_weighted_raking
         if marginal_reliability:
             model["marginal_reliability"] = marginal_reliability
         return sub_id, cohort_tract_scores, model
