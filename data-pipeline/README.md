@@ -77,7 +77,6 @@ The frontend POSTs each cohort to the running scoring service. No re-run of `dat
 - `gte` / `lte` — field >= / <= value
 - `industry_naics` — field is an INDP code mapping to NAICS sector(s)
 - `occupation_soc_major` — field is an OCCP code mapping to SOC major group(s)
-- `occupation_soc_minor` — field is an OCCP code prefix matching SOC minor group(s)
 - `spanish` — language at home is Spanish (LANP code 1200)
 - `percentile_gte` — field is >= the Nth percentile of the column
 
@@ -99,8 +98,10 @@ server.py               FastAPI HTTP layer
 pums_fields.yaml        PUMS field catalog with inline-comment descriptors
 scripts/
   generate_clipped_tracts.py    Tract GeoJSON for the frontend
+  describe_cohorts.py   Each cohort condition beside its official Census label
 tests/
   smoke_latency.py      End-to-end /score latency check
+  test_inputs.py        Unit tests for code groups and missing marginals
   test_tract_allocation.py  Unit tests for within-PUMA allocation
   benchmark_allocation.py   Allocation accuracy against known tract counts
 ```

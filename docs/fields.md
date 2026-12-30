@@ -21,9 +21,9 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 | `ANC1P` / `ANC2P` | First / second ancestry | code list |
 | `NATIVITY` | Birth country | 1 US-born, 2 foreign-born |
 | `POBP` | Place of birth | code |
-| `CIT` | Citizenship status | 1-4 native, 5 naturalized, 6 not citizen |
+| `CIT` | Citizenship status | 1-3 native, 4 naturalized, 5 not citizen |
 | `CITWP` | Year of naturalization | year |
-| `DECADE` | Decade of entry to US | 1-7 |
+| `DECADE` | Decade of entry to US | 1-8 |
 | `YOEP` | Year of entry | year |
 | `WAOB` | World area of birth | 1-8 region |
 
@@ -37,8 +37,7 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 | `MARHM` / `MARHW` / `MARHD` | Married/widowed/divorced in past year flags | 1/2 |
 | `RELSHIPP` | Relationship to householder | 20 self, 21-22 opp-sex spouse/partner, 23-24 same-sex spouse/partner, 25-27 child, 28 sibling, 29 parent, 30 grandchild, 33 other relative, 34 roommate, 36 other nonrelative |
 | `FER` | Gave birth in last 12 months | 1 yes, 2 no (women 15-50 only) |
-| `NOP` | Number of own children | 0+ |
-| `NRC` | Number of related children in household | 0+ |
+| `NOP` | Nativity of parents (children living with parents) | 1-8 |
 | `PAOC` | Presence/age own children | 1-4 |
 | `PARTNER` | Presence of unmarried partner | 0-4 |
 | `ESP` | Employment status of parents | 1-8 |
@@ -103,14 +102,13 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 | Field | Description | Useful values |
 |---|---|---|
 | `ESR` | Employment status | 1 employed, 2 employed not at work, 3 unemployed, 6 not in labor force |
-| `COW` | Class of worker | 1 private for-profit, 2 nonprofit, 3 federal, 4 state, 5 local gov, 6 self-employed unincorp., 7 self-employed incorp., 8 family business |
+| `COW` | Class of worker | 1 private for-profit, 2 nonprofit, 3 local gov, 4 state, 5 federal, 6 self-employed unincorp., 7 self-employed incorp., 8 family business, 9 unemployed 5+ yrs or never worked |
 | `OCCP` | Occupation (mapped to SOC majors via operator) | major groups: 11 mgmt, 13 biz/finance, 15 computer/math, 17 engineering, 19 social science, 21 community/social, 23 legal, 25 education, 27 arts/media, 29 healthcare, 31 healthcare support, 33 protective service, 35 food prep, 37 cleaning, 39 personal care, 41 sales, 43 office, 45 ag, 47 construction, 49 install/repair, 51 production, 53 transport, 55 military |
-| `INDP` | Industry (mapped to NAICS sectors via operator) | sectors: 11 ag, 23 construction, 31-33 manufacturing, 44-45 retail, 51 info, 52 finance, 54 prof svcs, 61 education, 62 healthcare, 71 arts/recreation, 72 accommodation/food |
+| `INDP` | Industry (mapped to NAICS sectors via operator) | supported sectors: 11 ag, 51 info, 54 prof svcs, 61 education, 62 healthcare, 71 arts/recreation, 72 accommodation/food |
 | `NAICSP` | Industry NAICS code | code |
 | `SOCP` | Occupation SOC code | code |
 | `WKHP` | Hours worked per week | 1-99 |
-| `WKW` | Weeks worked in past 12 months | 1 (50-52) – 6 (0) |
-| `WKL` | When last worked | 1 last 12 mo, 2 1-5 yrs, 3 5+ yrs ago, 4 never |
+| `WKL` | When last worked | 1 last 12 mo, 2 1-5 yrs, 3 over 5 yrs ago or never |
 | `NWAB` / `NWAV` / `NWLA` / `NWLK` / `NWRE` | Job-search and availability indicators | 1 yes, 2 no |
 
 ### Income
@@ -133,7 +131,7 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 
 | Field | Description | Useful values |
 |---|---|---|
-| `JWTRNS` | Means of transportation to work | 1 drove alone, 2 carpool, 3 bus, 4 streetcar, 5 subway, 6 train, 7 light rail, 8 ferry, 9 taxi, 10 motorcycle, 11 bike, 12 walk, 13 other, 14 work from home |
+| `JWTRNS` | Means of transportation to work | 1 car/truck/van (alone or carpool), 2 bus, 3 subway, 4 commuter rail, 5 light rail/streetcar, 6 ferry, 7 taxi, 8 motorcycle, 9 bicycle, 10 walked, 11 worked from home, 12 other |
 | `JWMNP` | Travel time (minutes) | 0-200 |
 | `JWAP` | Arrival time at work | code |
 | `JWDP` | Departure time for work | code |
@@ -144,7 +142,7 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 
 | Field | Description | Useful values |
 |---|---|---|
-| `MIG` | Lived in same house 1 yr ago | 1 yes, 2 same county diff house, 3 diff county same state, 4 diff state, 5 abroad |
+| `MIG` | Lived in same house 1 yr ago | 1 yes, 2 no (outside US), 3 no (different US house) |
 | `MIGPUMA` | PUMA of residence 1 year ago | code |
 | `MIGSP` | State of residence 1 year ago | code |
 
@@ -175,10 +173,10 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 | `HHT` | Household type | 1 married couple, 2 male HoH no spouse, 3 female HoH no spouse, 4 male alone, 5 male not alone, 6 female alone, 7 female not alone |
 | `NP` | Number of persons in household | 1+ |
 | `HHL` | Household language | code |
-| `HUPAC` | Presence of any children under 18 | 1 yes, 2 no |
-| `HUPAOC` | Presence of own children | 1 under 6 only, 2 under 6 and 6-17, 3 6-17 only, 4 no own children |
+| `HUPAC` | Presence of children under 18 | 1 under 6 only, 2 6-17 only, 3 both, 4 none |
+| `HUPAOC` | Presence of own children | 1 under 6 only, 2 6-17 only, 3 both, 4 none |
 | `HUPARC` | Presence of related children | similar codes |
-| `MULTG` | Multigenerational household | 1 yes, 2 no |
+| `MULTG` | Multigenerational household | 1 no, 2 yes |
 | `LNGI` | Limited-English-speaking household | 1 yes, 2 no |
 
 ### Structure / lot
@@ -205,7 +203,7 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 
 | Field | Description | Useful values |
 |---|---|---|
-| `MV` | When householder moved in | 1 within 12 mo, 2 1-4 yrs, 3 5-9 yrs, 4 10-19 yrs, 5 20-29 yrs, 6 30+ yrs |
+| `MV` | When householder moved in | 1 within 12 mo, 2 13-23 mo, 3 2-4 yrs, 4 5-9 yrs, 5 10-19 yrs, 6 20-29 yrs, 7 30+ yrs |
 
 ### Vehicles
 
@@ -238,7 +236,6 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 
 | Field | Description | Useful values |
 |---|---|---|
-| `ACCESS` | Internet access at home | 1 paid, 2 free, 3 none |
 | `BROADBND` | Broadband subscription | 1 yes, 2 no |
 | `HISPEED` | Cable / fiber / DSL | 1 yes, 2 no |
 | `DIALUP` | Dial-up | 1 yes, 2 no |
@@ -280,7 +277,6 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 - `gte` / `lte` — `≥` / `≤` value
 - `industry_naics` — INDP code mapped to NAICS sector(s)
 - `occupation_soc_major` — OCCP code mapped to SOC major group(s)
-- `occupation_soc_minor` — OCCP code matching specific 4-digit prefix(es)
 - `spanish` — LANP equals 1200 (Spanish)
 - `percentile_gte` — value is at or above the Nth percentile of the column
 

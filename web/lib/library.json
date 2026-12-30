@@ -6,7 +6,6 @@
     "color": "#0d9488",
     "threshold": 0.45,
     "tract_marginals": [
-      "B11001_006E",
       "B25024_005E",
       "B25024_006E",
       "B08301_010E"
@@ -278,20 +277,19 @@
         "field": "JWTRNS",
         "op": "in",
         "value": [
+          2,
           3,
           4,
           5,
-          6,
-          7,
-          11,
-          12
+          9,
+          10
         ],
         "weight": 1.5
       },
       {
         "field": "JWTRNS",
         "op": "eq",
-        "value": 14,
+        "value": 11,
         "weight": 1.5
       },
       {
@@ -442,7 +440,6 @@
     "vibe": "literally any gay married couple. that's the whole thing.",
     "color": "#a78bfa",
     "tract_marginals": [
-      "B11001_006E",
       "B25024_005E",
       "B25024_006E",
       "B25024_009E"
@@ -533,8 +530,7 @@
         "field": "JWTRNS",
         "op": "in",
         "value": [
-          1,
-          2
+          1
         ],
         "weight": 2,
         "required": true
@@ -668,7 +664,7 @@
       {
         "field": "MULTG",
         "op": "eq",
-        "value": 2,
+        "value": 1,
         "weight": 0.5
       }
     ],
@@ -1117,8 +1113,7 @@
         "op": "in",
         "value": [
           2,
-          3,
-          4
+          3
         ],
         "weight": 1
       },
@@ -1243,8 +1238,8 @@
         "field": "JWTRNS",
         "op": "in",
         "value": [
-          3,
-          7
+          2,
+          5
         ],
         "weight": 0.5
       },

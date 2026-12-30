@@ -1,0 +1,63 @@
+"""Print every library condition beside its official Census meaning.
+
+PUMS codes are bare numbers, so a wrong one (2 is "Bus", not "carpool") still
+scores without complaint. This puts the Census Bureau's own label next to each
+code so the definition can be read and checked. Exits 1 if a code does not
+exist. Run after editing web/lib/library.json:
+
+    python3 data-pipeline/scripts/describe_cohorts.py
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+_DATA_PIPELINE_DIR = Path(__file__).resolve().parent.parent
+if str(_DATA_PIPELINE_DIR) not in sys.path:
+    sys.path.insert(0, str(_DATA_PIPELINE_DIR))
+
+from data_prep import CACHE, CONFIG, _download  # noqa: E402
+
+DICTIONARY_URL = (
+    "https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/"
+    "PUMS_Data_Dictionary_2019-2023.txt"
+)
+
+
+def read_dictionary(text: str) -> dict[str, dict[int, str]]:
+    """{field: {code: label}} for fields whose values are listed one by one."""
+    fields: dict[str, dict[int, str]] = {}
+    codes: dict[int, str] = {}
+    for line in text.splitlines():
+        if m := re.match(r"([A-Z][A-Z0-9]*)\s+(Character|Numeric)\s+\d+", line):
+            codes = {}
+            if m[2] == "Character":
+                fields[m[1]] = codes
+        elif m := re.match(r"\s+(\d+)\s+\.(.*)", line):
+            codes[int(m[1])] = m[2].strip()
+    return fields
+
+
+def main() -> int:
+    path = _download(DICTIONARY_URL, CACHE / "pums_dictionary_2019_2023.txt")
+    dictionary = read_dictionary(path.read_text(encoding="latin-1"))
+    unknown = 0
+    for cohort in json.loads(CONFIG.read_text()):
+        print(f"\n{cohort['name']}")
+        for cond in cohort["vector"]:
+            field, op, value = cond["field"], cond["op"], cond["value"]
+            print(f"  {field} {op} {value}{'  (required)' if cond.get('required') else ''}")
+            if field not in dictionary or op not in {"eq", "in", "gte", "lte"}:
+                continue
+            for code in value if isinstance(value, list) else [value]:
+                label = dictionary[field].get(code)
+                unknown += label is None
+                print(f"      {code}: {label or '*** NO SUCH CODE ***'}")
+    return 1 if unknown else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

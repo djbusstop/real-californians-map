@@ -446,7 +446,7 @@ regardless of the cohort's focal record type.
 | `gte` | scalar number | Field is greater than or equal | `{ "op": "gte", "value": 80000 }` |
 | `lte` | scalar number | Field is less than or equal | `{ "op": "lte", "value": 17 }` |
 | `occupation_soc_major` | array of SOC major-group codes (int) | OCCP belongs to one of these SOC majors (computed via SOC mapping) | `{ "op": "occupation_soc_major", "value": [27, 25] }` |
-| `industry_naics` | array of NAICS supersector codes (int) | INDP belongs to one of these supersectors | `{ "op": "industry_naics", "value": [51, 54, 61] }` |
+| `industry_naics` | array of NAICS sector codes (int) | INDP belongs to one of these sectors. Supported: 11, 51, 54, 61, 62, 71, 72 | `{ "op": "industry_naics", "value": [51, 54, 61] }` |
 
 For `range`, the values are inclusive on both ends. For `gte` and
 `lte`, inclusive. Records with missing or NA values for the named
@@ -776,11 +776,10 @@ fires the over-12-million size signal and asks the user to add a gate.
   "vector": [
     { "field": "AGEP", "op": "range", "value": [22, 65], "weight": 1.5, "required": true },
     { "field": "OCCP", "op": "occupation_soc_major", "value": [53], "weight": 3, "required": true },
-    { "field": "INDP", "op": "industry_naics", "value": [48], "weight": 1.5, "required": true },
     { "field": "WKHP", "op": "gte", "value": 30, "weight": 1, "required": true },
     { "field": "TEN", "op": "eq", "value": 3, "weight": 1.5 },
     { "field": "VEH", "op": "lte", "value": 1, "weight": 1 },
-    { "field": "JWTRNS", "op": "in", "value": [3, 4, 5, 6, 7, 11], "weight": 0.5 }
+    { "field": "JWTRNS", "op": "in", "value": [2, 3, 4, 5, 6], "weight": 0.5 }
   ],
   "proxy_gap": "Occupation gate captures transportation-and-material-moving SOC. Soft signals for being a transit user when off-duty: rents, no car, takes transit to work."
 }
