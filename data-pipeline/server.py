@@ -38,6 +38,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from data_prep import HOUSING_VARS, PERSON_VARS
+from sae import MarginalFetchError
 from scoring import CODE_RANGES
 from service import (
     ServerState,
@@ -278,7 +279,13 @@ def score(req: CohortRequest, request: Request) -> CohortResponse:
     # canonical_cohort_hash callers diverged, which is a programming bug
     # that should surface as a 500 rather than be silenced by `python -O`.
     print(f"[score] miss {cohort_hash} ({req.name!r}): running pipeline...")
-    result = score_one_cohort(state, cohort_def)
+    try:
+        result = score_one_cohort(state, cohort_def)
+    except MarginalFetchError as e:
+        raise HTTPException(
+            status_code=502,
+            detail={"code": "marginal_fetch_failed", "message": str(e)},
+        ) from e
     if result["id"] != cohort_hash:
         raise HTTPException(
             status_code=500,

@@ -1,10 +1,11 @@
-"""Inputs that used to go wrong without an error."""
+"""Inputs that used to go wrong without an error: code groups and marginals."""
 
 from __future__ import annotations
 
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 import pandas as pd
 
@@ -12,6 +13,7 @@ _DATA_PIPELINE_DIR = Path(__file__).resolve().parent.parent
 if str(_DATA_PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(_DATA_PIPELINE_DIR))
 
+import sae  # noqa: E402
 from scoring import _eval_condition  # noqa: E402
 
 
@@ -29,6 +31,13 @@ class TestInputs(unittest.TestCase):
         # A group missing from the table must not quietly match nobody.
         with self.assertRaises(ValueError):
             _eval_condition(work, {**arts, "value": [48]})
+
+    def test_unfetchable_marginal_raises(self):
+        page = Mock(text="<html>Missing Key</html>")
+        page.json.side_effect = ValueError("not JSON")
+        with patch.object(sae.requests, "get", return_value=page):
+            with self.assertRaises(sae.MarginalFetchError):
+                sae.fetch_acs_tract_marginal("B99999_001E")
 
 
 if __name__ == "__main__":

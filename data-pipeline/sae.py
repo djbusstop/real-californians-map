@@ -180,6 +180,10 @@ def _summarize_marginal_reliability(
     return summary
 
 
+class MarginalFetchError(RuntimeError):
+    """A tract marginal could not be fetched, or came back with no usable data."""
+
+
 def fetch_acs_tract_marginal(var: str) -> TractMarginal:
     """Download, parse, and cache one ACS variable for every California tract.
 
@@ -202,12 +206,11 @@ def fetch_acs_tract_marginal(var: str) -> TractMarginal:
     disclosure needs both the point estimate and the published MOE
     per tract. It follows Census Bureau (2020) ACS Handbook, ch. 7.
 
-    The cache is skipped if the API returns an entirely-zero response — some
+    Raises MarginalFetchError if the API returns an entirely-zero response: some
     detailed tables (e.g., B16001 detailed-language, B11009 same-sex partner
     households) appear to be tract-level-suppressed in 2023 ACS 5-Year and
-    return all zeros from the public Detailed Tables API. Caching such a
-    response would silently break downstream cohorts whose marginals depend
-    on it, so we warn and refuse to cache. The next pipeline run will retry.
+    return all zeros from the public Detailed Tables API. Using such a
+    response would silently break cohorts whose marginals depend on it.
     """
     # MOE variable code follows the ACS convention: the same code with the
     # 'E' (estimate) suffix replaced by 'M' (margin of error). E.g.
@@ -233,10 +236,9 @@ def fetch_acs_tract_marginal(var: str) -> TractMarginal:
         # Defensive: even if a previous run wrote a bad cache (e.g., from
         # before this guard was added), surface the issue at load time.
         if estimates and not any(v != 0 for v in estimates.values()):
-            print(
-                f"[warn] cached tract marginal {var} is 100% zeros; "
-                "possible tract-level suppression. Delete "
-                f"cache/acs_tract_{var}.json and re-run to retry."
+            raise MarginalFetchError(
+                f"{var}: cached file is all zeros, usually tract-level "
+                f"suppression. Delete cache/acs_tract_{var}.json to retry."
             )
         return TractMarginal(estimates=estimates, moes=moes)
 
@@ -250,16 +252,20 @@ def fetch_acs_tract_marginal(var: str) -> TractMarginal:
     if CENSUS_API_KEY:
         url += f"&key={CENSUS_API_KEY}"
     print(f"[fetch] ACS tract var {var} (with MOE {moe_var})")
-    r = requests.get(url, timeout=120)
-    r.raise_for_status()
+    try:
+        r = requests.get(url, timeout=120)
+        r.raise_for_status()
+    except requests.RequestException as e:
+        # The original message contains the URL, and so the API key.
+        raise MarginalFetchError(
+            f"{var}: Census API request failed ({type(e).__name__})"
+        ) from None
 
     # The Census API can return 200 with a non-JSON body: an HTML
     # "Missing Key" page (no/invalid CENSUS_API_KEY), an HTML error
     # page, a plain-text "error: variable does not exist", or an empty
-    # response. The body preview below distinguishes them. Either way,
-    # treat it as "this marginal cannot be fetched": return an empty
-    # TractMarginal, do not cache, and let the downstream model fall
-    # through to its share-blend fallback.
+    # response. The body preview below distinguishes them. Raise rather than
+    # return empty data, which the model would read as zero in every tract.
     try:
         rows = r.json()
     except ValueError as e:
@@ -270,19 +276,15 @@ def fetch_acs_tract_marginal(var: str) -> TractMarginal:
             if "Missing Key" in r.text or "valid key" in r.text
             else "possibly tract-level suppression for this variable"
         )
-        print(
-            f"[warn] {var}: API returned 200 but non-JSON body "
-            f"({type(e).__name__}: {e}) — {hint}. "
-            f"Body preview: {body_preview!r}. Not caching."
-        )
-        return TractMarginal(estimates={}, moes={})
+        raise MarginalFetchError(
+            f"{var}: Census API returned a non-JSON body; {hint}. "
+            f"Body preview: {body_preview!r}"
+        ) from e
 
     if not rows or not isinstance(rows, list):
-        print(
-            f"[warn] {var}: API returned unexpected JSON shape ({type(rows).__name__}). "
-            "Not caching."
+        raise MarginalFetchError(
+            f"{var}: Census API returned unexpected JSON ({type(rows).__name__})"
         )
-        return TractMarginal(estimates={}, moes={})
 
     header, *data = rows
     state_idx = header.index("state")
@@ -322,15 +324,11 @@ def fetch_acs_tract_marginal(var: str) -> TractMarginal:
     nonzero = sum(1 for v in estimates.values() if v != 0)
     total = sum(estimates.values())
     if estimates and nonzero == 0:
-        # All-zero response. Warn and refuse to cache so the next run retries
-        # rather than silently using the bad data forever.
-        print(
-            f"[warn] {var}: API returned {len(estimates):,} tracts, ALL ZEROS. "
-            "This usually indicates tract-level suppression for this table; "
-            "consider switching to a collapsed/published alternative (e.g., "
-            "C16001 instead of B16001). Not caching."
+        raise MarginalFetchError(
+            f"{var}: all {len(estimates):,} tracts are zero. This usually means "
+            "the table is suppressed at tract level; use a collapsed alternative "
+            "(e.g., C16001 instead of B16001)."
         )
-        return TractMarginal(estimates=estimates, moes=moes)
 
     # NaN is not valid JSON; serialise as `null` and the reload path restores
     # them to float('nan').
