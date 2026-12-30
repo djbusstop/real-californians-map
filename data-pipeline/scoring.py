@@ -35,6 +35,49 @@ DEFAULT_MEMBERSHIP_THRESHOLD: float = 0.5
 # rather than spamming for every cohort that uses the same typo.
 _UNKNOWN_FIELDS_WARNED: set[str] = set()
 
+# First and last PUMS code in each SOC major group (OCCP) and NAICS sector
+# (INDP). PUMS uses its own 4-digit codes, so the group cannot be computed from
+# the number. Valid for 2019-2023; recheck when the PUMS vintage changes.
+# Official codes: https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2019-2023.txt
+# How these were checked: METHODOLOGY.md, "Coded answers".
+CODE_RANGES: dict[str, dict[int, tuple[int, int]]] = {
+    "occupation_soc_major": {
+        11: (10, 440),      # management
+        13: (500, 960),     # business and finance
+        15: (1005, 1240),   # computer and math
+        17: (1305, 1560),   # architecture and engineering
+        19: (1600, 1980),   # science
+        21: (2001, 2060),   # community and social service
+        23: (2100, 2180),   # legal
+        25: (2205, 2555),   # education and library
+        27: (2600, 2920),   # arts, design, media, sports
+        29: (3000, 3550),   # health care practitioners
+        31: (3601, 3655),   # health care support
+        33: (3700, 3960),   # protective service
+        35: (4000, 4160),   # food preparation and serving
+        37: (4200, 4255),   # cleaning and maintenance
+        39: (4330, 4655),   # personal care
+        41: (4700, 4965),   # sales
+        43: (5000, 5940),   # office support
+        45: (6005, 6130),   # farming, fishing, forestry
+        47: (6200, 6950),   # construction and extraction
+        49: (7000, 7640),   # installation and repair
+        51: (7700, 8990),   # production
+        53: (9005, 9760),   # transportation and moving
+        55: (9800, 9830),   # military
+    },
+    "industry_naics": {
+        11: (170, 290),     # agriculture
+        51: (6470, 6781),   # information
+        54: (7270, 7490),   # professional services
+        61: (7860, 7890),   # education
+        62: (7970, 8470),   # health care and social assistance
+        71: (8561, 8590),   # arts and recreation
+        72: (8660, 8690),   # accommodation and food
+    },
+}
+
+
 def _eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
     """Returns a 0..1 Series indicating how well each row satisfies the condition.
 
@@ -70,32 +113,13 @@ def _eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
         return (series >= value).astype(float)
     if op == "lte":
         return (series <= value).astype(float)
-    if op == "industry_naics":
-        # INDP is a numeric code; map to NAICS sector by leading digit ranges.
-        # Simplified: keep a sector lookup. For v0 we approximate by code range.
-        sectors_to_codes = {
-            11: range(170, 290),    # agriculture
-            51: range(6470, 6790),  # information
-            54: range(7270, 7790),  # professional services
-            61: range(7860, 7890),  # education
-            62: range(7890, 8470),  # health care
-            71: range(8560, 8690),  # arts/recreation
-            72: range(8680, 8980),  # accommodation/food
-        }
-        wanted = set()
-        for sec in value:
-            wanted.update(sectors_to_codes.get(sec, []))
-        return series.isin(wanted).astype(float)
-    if op == "occupation_soc_major":
-        # OCCP codes follow a 4-digit pattern roughly aligned with SOC major groups.
-        # 15-XXXX (computer/math): roughly 1005-1240. 17-XXXX (engineering): 1300-1540. etc.
-        # For v0, use a coarse mapping: integer divide by 100 ~ major group.
-        major = (series // 100).astype("Int64")
-        return major.isin(value).astype(float)
-    if op == "occupation_soc_minor":
-        # Treat value as a list of 4-digit prefix codes.
-        prefix_match = series.astype("Int64").isin(value)
-        return prefix_match.astype(float)
+    if op in CODE_RANGES:
+        match = pd.Series(False, index=df.index)
+        for group in value:
+            if group not in CODE_RANGES[op]:
+                raise ValueError(f"{op} has no group {group!r}")
+            match |= series.between(*CODE_RANGES[op][group])
+        return match.astype(float)
     if op == "spanish":
         # LANP code 1200 = Spanish in PUMS.
         return (series == 1200).astype(float)

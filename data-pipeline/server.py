@@ -34,10 +34,11 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from data_prep import HOUSING_VARS, PERSON_VARS
+from scoring import CODE_RANGES
 from service import (
     ServerState,
     canonical_cohort_hash,
@@ -113,6 +114,19 @@ class VectorEntry(BaseModel):
                 {"op": v, "known": sorted(KNOWN_OPS)},
             )
         return v
+
+    @model_validator(mode="after")
+    def _validate_code_groups(self) -> VectorEntry:
+        groups = CODE_RANGES.get(self.op)
+        if groups is not None and not (
+            isinstance(self.value, list) and all(v in list(groups) for v in self.value)
+        ):
+            raise PydanticCustomError(
+                "bad_value_shape",
+                "Op '{op}' takes a list drawn from: {known}",
+                {"op": self.op, "known": sorted(groups)},
+            )
+        return self
 
 
 class CohortRequest(BaseModel):
@@ -306,7 +320,7 @@ def score(req: CohortRequest, request: Request) -> CohortResponse:
 # These flow through unchanged because Pydantic preserves the `type` field
 # we set in the validator. Codes for built-in Pydantic errors (length,
 # range, etc.) are mapped in _classify_builtin_error_code below.
-_SPEC_CUSTOM_CODES = {"unknown_field", "unknown_op"}
+_SPEC_CUSTOM_CODES = {"unknown_field", "unknown_op", "bad_value_shape"}
 
 
 @app.exception_handler(RequestValidationError)
