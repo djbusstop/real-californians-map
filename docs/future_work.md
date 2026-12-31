@@ -4,7 +4,7 @@ None of these is built. [METHODOLOGY.md](../METHODOLOGY.md) describes what is.
 
 ## Group traits into themes
 
-**Now.** Every optional trait stands alone in one long list. Queer leftist has 31, and several measure nearly the same thing, such as household income, personal income and the poverty ratio. Across all cohorts, 14 of 117 optional traits barely change who gets in (removing one changes under 5% of members).
+**Now.** Every optional trait stands alone in one long list. Queer leftist has 31, and several measure nearly the same thing, such as household income, personal income and the poverty ratio. Across all cohorts, 13 of 115 optional traits barely change who gets in (removing one changes under 5% of members).
 
 **Idea.** Sort traits into a few themes such as work, home, household and money. Give each theme a weight and divide it among its traits. Drop traits that do nothing, and write a reason for each one that stays. A cohort builder could then ask about a few themes instead of dozens of traits.
 
@@ -27,7 +27,7 @@ None of these is built. [METHODOLOGY.md](../METHODOLOGY.md) describes what is.
 
 ## Show margins of error
 
-**Now.** Each cohort's total for a PUMA is a single number from the survey, and some rest on about ten surveyed people. [METHODOLOGY.md](../METHODOLOGY.md) gives the typical error, but nothing calculates it for each cohort and area. The map shows dots and no area counts, so there is nowhere to show one.
+**Now.** Each cohort's total for a PUMA is a single number from the survey, and some rest on only a few surveyed people. [METHODOLOGY.md](../METHODOLOGY.md) gives the typical error, but nothing calculates it for each cohort and area. The map shows dots and no area counts, so there is nowhere to show one.
 
 **When.** Once the site shows counts for areas, or people can build their own cohorts.
 

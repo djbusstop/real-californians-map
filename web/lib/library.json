@@ -229,50 +229,45 @@
     "proxy_gap": "The wine is not in the census. Neither is motherhood once the kids leave: it only shows children living at\nhome, so age 38 to 65 stands in for having had kids, and some women without children are counted. Other income\n(OIP) covers alimony and child support but also unemployment and VA payments. Only women who head the household\nor are the head's partner count, so that the house and income are theirs and not a parent's or sibling's."
   },
   {
-    "id": "moneybags",
+    "id": "evil_dads",
     "name": "Absolutely evil dads",
-    "vibe": "it's morning in america and the kids still haven't moved out.",
-    "color": "#ca8a04",
-    "threshold": 0.59,
+    "vibe": "left for work at six. says it was work.",
+    "color": "#2f81f7",
+    "threshold": 0.57,
     "required": [
       {"field": "SEX", "op": "eq", "value": 1},
-      {"field": "AGEP", "op": "range", "value": [55, 70]},
+      {"field": "AGEP", "op": "range", "value": [50, 70]},
       {"field": "MAR", "op": "eq", "value": 1},
-      {"field": "MARHT", "op": "in", "value": [2, 3]},
       {"field": "RELSHIPP", "op": "in", "value": [20, 21]},
       {"field": "ESR", "op": "in", "value": [1, 2]},
-      {"field": "PINCP", "op": "gte", "value": 150000}
+      {"field": "PINCP", "op": "gte", "value": 100000}
     ],
     "optional": [
-      {"field": "PINCP", "answers": [
-        {"op": "gte", "value": 200000, "weight": 3}
-      ]},
-      {"field": "NP", "answers": [
-        {"op": "gte", "value": 3, "weight": 3}
-      ]},
-      {"field": "HUPAC", "answers": [
-        {"op": "eq", "value": 4, "weight": 1}
+      {"field": "VEH", "answers": [
+        {"op": "gte", "value": 4, "weight": 3},
+        {"op": "eq", "value": 3, "weight": 2}
       ]},
       {"field": "JWTRNS", "answers": [
         {"op": "eq", "value": 1, "weight": 2}
       ]},
+      {"field": "JWMNP", "answers": [
+        {"op": "gte", "value": 25, "weight": 1}
+      ]},
+      {"field": "BDSP", "answers": [
+        {"op": "gte", "value": 5, "weight": 2},
+        {"op": "eq", "value": 4, "weight": 1}
+      ]},
+      {"field": "MARHT", "answers": [
+        {"op": "in", "value": [2, 3], "weight": 2}
+      ]},
+      {"field": "PINCP", "answers": [
+        {"op": "gte", "value": 200000, "weight": 2}
+      ]},
       {"field": "OCCP", "answers": [
-        {"op": "occupation_soc_major", "value": [11, 13, 23], "weight": 2}
-      ]},
-      {"field": "WIF", "answers": [
-        {"op": "gte", "value": 2, "weight": 1}
-      ]},
-      {"field": "COW", "answers": [
-        {"op": "in", "value": [1, 7], "weight": 1}
-      ]},
-      {"field": "INTP", "answers": [
-        {"op": "gte", "value": 5000, "weight": 1}
-      ]},
-      {"field": "TEN", "answers": [
-        {"op": "in", "value": [1, 2], "weight": 1}
+        {"op": "occupation_soc_major", "value": [11, 13, 17, 23], "weight": 2}
       ]}
     ],
-    "proxy_gap": "The census does not ask how anyone votes, so nothing here measures politics, and being selfish is not a variable\neither. The model scores one person at a time, so it cannot see that his wife works in the service industry, only\nthat two or more people in the family worked. It has no direct field for grown children at home: three or more\npeople in the household with nobody under 18 stands in for that, and could also be a parent or another relative."
+    "proxy_gap": "The census does not ask about cheating, how anyone votes or what they believe, and being evil is not a variable\neither. Having been married before stands in for the cheating, and most remarried men have done nothing of the\nkind. It counts the cars at home but not their size or how much gas they burn. Nothing here shows that a man is\na father: the survey does not ask men about children who live somewhere else."
   },
   {
     "id": "bilingual_baddie",
@@ -413,8 +408,8 @@
     "proxy_gap": "There is no dental data in the census, and nothing about guns, drugs or politics. The definition finds poor, older\nor disabled people without college on an acre or more, so it can't tell a hillbilly from anyone else in the rural\npoor."
   },
   {
-    "id": "crazy_person",
-    "name": "Crazy person on the bus",
+    "id": "down_and_out_homies",
+    "name": "Down and out homies",
     "vibe": "yells at the bus stop, talks to themself on the way to nowhere in particular, isn't well, isn't OK",
     "color": "#2e3745",
     "threshold": 0.45,
