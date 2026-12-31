@@ -1257,5 +1257,123 @@
       }
     ],
     "proxy_gap": "Aimed at the severe-untreated-mental-illness archetype. DREM (cognitive\n/ mental-health difficulty) is the heaviest soft signal at weight 5;\nthe structural gate is DIS=1 + PUBCOV=1 + age 25-55. The \"stinks like\npiss\" detail is proxied by PLM=2 (incomplete plumbing \u2014 no shower /\nno toilet); the unhoused / sheltered subset is captured by RELSHIPP=38\n(noninstitutionalized group quarters) and TEN=4 (occupied without\npayment). PUMS does not reach the entirely unsheltered population.\nAddiction, psychiatric diagnosis, criminal-justice involvement, and\nyelling-in-public are unmeasurable. Geography expected: Tenderloin and\nMission (SF), Skid Row and parts of Hollywood (LA), East Oakland,\ncentral San Diego, downtown Sacramento, plus the working-class non-\nmajor cities (Stockton, Modesto, Bakersfield, Fresno, San Bernardino)."
+  },
+  {
+    "id": "divorced_wine_moms",
+    "name": "Divorced wine moms",
+    "vibe": "kept the house. kept the good glasses.",
+    "color": "#831843",
+    "threshold": 0.55,
+    "tract_marginals": [
+      "B12001_019E",
+      "B19001_016E"
+    ],
+    "vector": [
+      {
+        "field": "SEX",
+        "op": "eq",
+        "value": 2,
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "MAR",
+        "op": "in",
+        "value": [
+          3,
+          4
+        ],
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "AGEP",
+        "op": "range",
+        "value": [
+          38,
+          65
+        ],
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "RELSHIPP",
+        "op": "in",
+        "value": [
+          20,
+          22,
+          24
+        ],
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "OIP",
+        "op": "gte",
+        "value": 1,
+        "weight": 3
+      },
+      {
+        "field": "HINCP",
+        "op": "gte",
+        "value": 100000,
+        "weight": 3
+      },
+      {
+        "field": "PAOC",
+        "op": "in",
+        "value": [
+          1,
+          2,
+          3
+        ],
+        "weight": 2
+      },
+      {
+        "field": "TEN",
+        "op": "in",
+        "value": [
+          1,
+          2
+        ],
+        "weight": 2
+      },
+      {
+        "field": "BLD",
+        "op": "eq",
+        "value": 2,
+        "weight": 2
+      },
+      {
+        "field": "SCHL",
+        "op": "gte",
+        "value": 21,
+        "weight": 1
+      },
+      {
+        "field": "OCCP",
+        "op": "occupation_soc_major",
+        "value": [
+          11,
+          13,
+          25,
+          43
+        ],
+        "weight": 1
+      },
+      {
+        "field": "OCCP",
+        "op": "eq",
+        "value": 4920,
+        "weight": 1
+      },
+      {
+        "field": "JWTRNS",
+        "op": "eq",
+        "value": 11,
+        "weight": 1
+      }
+    ],
+    "proxy_gap": "The wine is not in the census. Neither is motherhood once the kids leave: it only shows children living at\nhome, so age 38 to 65 stands in for having had kids, and some women without children are counted. Other income\n(OIP) covers alimony and child support but also unemployment and VA payments. Only women who head the household\nor are the head's partner count, so that the house and income are theirs and not a parent's or sibling's."
   }
 ]
