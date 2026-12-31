@@ -4,7 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import maplibregl, { Map as MlMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Cohort } from "@/lib/types";
+import { captureMap } from "@/utils/capture";
+import { tractCsv } from "@/utils/csv";
 import { buildDotLayer } from "@/utils/dotgen";
+import { download } from "@/utils/download";
+import { useLayers } from "@/utils/useLayers";
 
 interface Props {
   cohorts: Cohort[];
@@ -88,31 +92,10 @@ export default function MapView({ cohorts }: Props) {
   const mapRef = useRef<MlMap | null>(null);
   const beforeIdRef = useRef<string | undefined>(undefined);
 
-  // Per-cohort selection toggled by clicking legend rows. Default
-  // state: every library cohort selected (= visible).
-  // Not persisted across reloads. Stale ids are harmless: they don't
-  // match any current cohort.
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(
-    () => new Set(cohorts.map((c) => c.id)),
-  );
-
-  const toggleCohort = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  // Cohorts that actually paint on the map: those currently selected.
-  // All downstream map computations (mergedScores, dots, color
-  // expression, info bar count) use this filtered set; only the
-  // legend itself reads from allCohorts.
-  const visibleCohorts = useMemo<Cohort[]>(
-    () => cohorts.filter((c) => selectedIds.has(c.id)),
-    [cohorts, selectedIds],
-  );
+  // Cohorts that paint on the map, switched on and off in the legend. All
+  // the map computations below use this filtered list; only the legend
+  // itself reads every cohort.
+  const { visibleCohorts, toggle, clear } = useLayers(cohorts);
 
   // Flips true once the basemap has loaded and the dots source/layer
   // are installed. The data-sync effect keys off this so it doesn't try
@@ -131,6 +114,24 @@ export default function MapView({ cohorts }: Props) {
     null,
   );
   const [geojsonError, setGeojsonError] = useState<string | null>(null);
+  const [capturing, setCapturing] = useState(false);
+
+  const capture = async () => {
+    if (!mapRef.current) return;
+    setCapturing(true);
+    try {
+      const picture = await captureMap(mapRef.current, visibleCohorts);
+      download(picture, "complex-people-map.jpg");
+    } finally {
+      setCapturing(false);
+    }
+  };
+
+  const exportCounts = () =>
+    download(
+      new Blob([tractCsv(visibleCohorts)], { type: "text/csv" }),
+      "complex-people-tracts.csv",
+    );
 
   // Merge per-cohort tract_scores into one Scores object that
   // buildDotLayer expects. Each cohort's tract_scores is already in
@@ -215,6 +216,8 @@ export default function MapView({ cohorts }: Props) {
         [-107.5, 43.5],
       ],
       attributionControl: false,
+      // Keep the position, zoom, rotation and tilt in the URL, as #map=...
+      hash: "map",
     });
     map.addControl(new maplibregl.NavigationControl(), "top-right");
     map.addControl(
@@ -282,7 +285,11 @@ export default function MapView({ cohorts }: Props) {
     });
 
     return () => {
+      // Removing the map clears its part of the URL. Put it back, because React
+      // builds the map twice in development and the second one reads it.
+      const url = window.location.href;
       map.remove();
+      window.history.replaceState(window.history.state, "", url);
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -375,6 +382,24 @@ export default function MapView({ cohorts }: Props) {
             {dotScale.toFixed(1)}×
           </span>
         </span>
+        <button
+          type="button"
+          className="text-button"
+          onClick={capture}
+          disabled={!mapReady || capturing}
+          title="save a picture of this view"
+        >
+          capture
+        </button>
+        <button
+          type="button"
+          className="text-button"
+          onClick={exportCounts}
+          disabled={visibleCohorts.length === 0}
+          title="save the number of people in each tract"
+        >
+          export
+        </button>
       </div>
       {/* Loading */}
       {!geojson && !geojsonError && !mapRef.current?.getSource("dots") && (
@@ -467,18 +492,18 @@ export default function MapView({ cohorts }: Props) {
             <span style={{ fontSize: 14 }}>Legend</span>
             <button
               type="button"
-              onClick={() => setSelectedIds(new Set())}
-              disabled={selectedIds.size === 0}
+              onClick={clear}
+              disabled={visibleCohorts.length === 0}
               title="hide every layer"
               style={{
                 background: "transparent",
                 border: "none",
                 padding: 0,
-                cursor: selectedIds.size === 0 ? "default" : "pointer",
+                cursor: visibleCohorts.length === 0 ? "default" : "pointer",
                 fontSize: 12,
                 fontFamily: "ui-monospace, monospace",
-                color: selectedIds.size === 0 ? "#d1d5db" : "#6a7283",
-                textDecoration: selectedIds.size === 0 ? "none" : "underline",
+                color: visibleCohorts.length === 0 ? "#d1d5db" : "#6a7283",
+                textDecoration: visibleCohorts.length === 0 ? "none" : "underline",
                 flexShrink: 0,
               }}
             >
@@ -486,12 +511,12 @@ export default function MapView({ cohorts }: Props) {
             </button>
           </div>
           {cohorts.map((c) => {
-            const selected = selectedIds.has(c.id);
+            const selected = visibleCohorts.includes(c);
             return (
               <button
                 key={c.id}
                 type="button"
-                onClick={() => toggleCohort(c.id)}
+                onClick={() => toggle(c)}
                 title={selected ? "hide cohort" : "show cohort"}
                 style={{
                   display: "flex",

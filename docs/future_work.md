@@ -25,6 +25,12 @@ None of these is built. [METHODOLOGY.md](../METHODOLOGY.md) describes what is.
 - Roth (2010), [Dot density maps](https://geography.wisc.edu/cartography/projects/publications/Roth_2010_EG.pdf): purely random dots can create false clusters; use other data to guide them.
 - Dmowska & Stepinski (2019), [the case against tract-based dot maps](https://mdpi.com/2076-0760/8/5/157).
 
+## Say more in the legend
+
+**Now.** The legend on the map is headed "Legend", and the bottom-left readout says that one dot is about 10 people. On narrow screens the readout leaves that out. A captured picture shows neither: its legend is only colors and names.
+
+**Idea.** Put the heading in captured pictures too, and add this text to the legend in both places: "Locations are approximate. One dot represents 10 people." A picture then makes sense away from the site. The 10 should come from `DOTS_PER_UNIT`, the constant that sets how many dots are drawn, moved from `MapView.tsx` to `lib/constants.ts` so that the map and the picture share it.
+
 ## Show margins of error
 
 **Now.** Each cohort's total for a PUMA is a single number from the survey, and some rest on only a few surveyed people. [METHODOLOGY.md](../METHODOLOGY.md) gives the typical error, but nothing calculates it for each cohort and area. The map shows dots and no area counts, so there is nowhere to show one.

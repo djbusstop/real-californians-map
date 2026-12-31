@@ -16,7 +16,7 @@ async function loadFromDisk(
       path.join(COHORTS_DIR, `${c.id}.json`),
       "utf-8",
     );
-    return { ...JSON.parse(text), color: c.color };
+    return { ...JSON.parse(text), key: c.id, color: c.color };
   } catch {
     return null;
   }
@@ -33,7 +33,7 @@ async function loadFromApi(
       cache: "no-store",
     });
     if (!res.ok) return null;
-    return { ...(await res.json()), color: c.color };
+    return { ...(await res.json()), key: c.id, color: c.color };
   } catch {
     return null;
   }

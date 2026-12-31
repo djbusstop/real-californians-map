@@ -2,6 +2,10 @@
 // Keep this file boring: shape definitions only, no logic.
 
 export interface Cohort {
+  // The cohort's id in library.json, used in links and exports. It stays the
+  // same when the definition changes.
+  key: string;
+  // A hash of the definition, and the key inside each tract_scores entry.
   id: string;
   name: string;
   color: string;

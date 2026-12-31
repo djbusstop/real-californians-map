@@ -70,6 +70,22 @@ a {
   background: transparent;
 }
 
+/* Buttons in the bottom-left readout that look like links. */
+.text-button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.text-button:disabled {
+  color: #d1d5db;
+  text-decoration: none;
+  cursor: default;
+}
+
 /* On narrow viewports, hide the dot count / subculture count / 1 dot ≈ 10
    people text and the leading separator dot, leaving just the slider in
    the bottom-left card. The cohort legend
