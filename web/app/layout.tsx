@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "California Subculture Map",
+  title: "Complex People Population Model",
   description: "This isn't your grandma's census data map.",
 };
 

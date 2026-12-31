@@ -1,6 +1,6 @@
 # Web app
 
-A Next.js app that draws the cohorts on a MapLibre map of California. To run it, see [Where Real Californians Live](../README.md).
+A Next.js app that draws the cohorts on a MapLibre map of California. To run it, see [the main README](../README.md).
 
 ## How it works
 

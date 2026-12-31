@@ -452,7 +452,7 @@ export default function MapView({ cohorts }: Props) {
               marginBottom: 6,
             }}
           >
-            California Culture Map
+            Complex People Population Model
           </div>
           <div
             style={{

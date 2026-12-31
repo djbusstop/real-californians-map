@@ -1,6 +1,6 @@
 # Cohort API
 
-The scoring service (`data-pipeline/server.py`) takes a cohort definition and returns how many of its members are estimated to live in each California census tract. The method is in [METHODOLOGY.md](../METHODOLOGY.md).
+The scoring service (`data-pipeline/server.py`) gives access to the Complex People Population Model. It takes a cohort definition and returns how many of its members are estimated to live in each California census tract. The method is in [METHODOLOGY.md](../METHODOLOGY.md).
 
 ## 1. Endpoints
 

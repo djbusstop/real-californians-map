@@ -1,6 +1,8 @@
-# Where Real Californians Live
+# Complex People Population Model
 
 An interactive map of California subcultures, built from Census data. Each subculture (a "cohort") is defined by answers to the American Community Survey. The map shows where the people who fit live, as dots inside census tracts.
+
+The counts come from the **Complex People Population Model**. Give it several facts about the same person, and it estimates how many people like that live in each census tract. This map is one use of it.
 
 Live site: https://real-californians-map.vercel.app
 
@@ -19,7 +21,7 @@ Then open http://localhost:3000. The map data is included in this repository.
 
 ## Change a cohort
 
-This needs the Python pipeline. Set it up as described in [data-pipeline/README.md](./data-pipeline/README.md), then edit `web/lib/library.json` and rebuild the map files from `data-pipeline/`:
+This needs the Complex People Population Model. Set it up as described in [data-pipeline/README.md](./data-pipeline/README.md), then edit `web/lib/library.json` and rebuild the map files from `data-pipeline/`:
 
 ```sh
 python scripts/generate_cohort_files.py
@@ -32,7 +34,7 @@ Reload the page to see the result.
 | Folder or file | Contents |
 |---|---|
 | [`web/`](./web/README.md) | The Next.js site, the cohort library and the map data |
-| [`data-pipeline/`](./data-pipeline/README.md) | Python code that scores cohorts and places people in tracts |
+| [`data-pipeline/`](./data-pipeline/README.md) | The Complex People Population Model: Python code that scores cohorts and places people in tracts |
 | [`METHODOLOGY.md`](./METHODOLOGY.md) | Data, method, checks, limitations and references |
 | [`docs/fields.md`](./docs/fields.md) | The survey fields a cohort can use |
 | [`docs/cohort_api_spec.md`](./docs/cohort_api_spec.md) | The scoring service's request and response |

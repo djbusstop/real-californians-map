@@ -39,3 +39,21 @@ None of these is built. [METHODOLOGY.md](../METHODOLOGY.md) describes what is.
 - Jurjevich et al. (2018), [Navigating statistical uncertainty](https://pdxscholar.library.pdx.edu/usp_fac/204): report margins of error or say that they are left out, and test differences before comparing places.
 - U.S. Census Bureau, [PUMS Accuracy of the Data](https://usa.ipums.org/usa/resources/codebooks/AccuracyPUMS_2019.pdf): the method, and why its result is a lower bound on the total error.
 - Whitworth et al. (2017), [Estimating uncertainty in spatial microsimulation](https://eprints.whiterose.ac.uk/id/eprint/101159/), and Moretti & Whitworth (2023), [a later method](https://strathprints.strath.ac.uk/78302): where to start for tract counts.
+
+## Study what a new transit line changed
+
+**Now.** The model covers one period, 2019–2023. It knows how each person gets to work (`JWTRNS`), and tract placement uses published counts of people who commute by car, by transit, and by bike or on foot, and who work from home (table B08301).
+
+**Idea.** Run the model for the years before a line or station opened and again for the years after, then compare the areas near it with similar areas that got nothing. The Census already publishes how many people in each tract commute by transit. The model would add who they are: for example, low-income renters without a car who now take the train. A finished study of one California line would be a project worth showing, and an example of what the tool can be hired to do.
+
+Four things to be careful about:
+- The two periods must not share any survey years, such as 2014–2018 and 2019–2023.
+- A change near the line is not proof that the line caused it. The comparison areas are what separate the two, and people may also have moved in because of the line.
+- 2019–2023 includes the pandemic, when many people began working from home.
+- Tract and PUMA boundaries changed with the 2020 Census, and tract counts have wide margins of error. Results are safer for groups of tracts than for a single station.
+
+**Literature**
+- Baum-Snow & Kahn (2005), [Effects of urban rail transit expansions](https://doi.org/10.1353/urb.2006.0001): compares transit commuting near and far from new lines in sixteen metropolitan areas, 1970–2000. Results differed widely between and within them.
+- Severen (2023), [Commuting, labor, and housing market effects of mass transportation](https://doi.org/10.1162/rest_a_01100): the effect of Los Angeles Metro Rail on commuting between tracts.
+- Boarnet, Wang & Houston (2017), [Can new light rail reduce personal vehicle carbon emissions?](https://doi.org/10.1111/jors.12275): a before-and-after study of the Expo Line, with households farther away as the comparison.
+- U.S. Census Bureau, [Comparing ACS data](https://www.census.gov/programs-surveys/acs/guidance/comparing-acs-data.html): compare only five-year periods that do not overlap.

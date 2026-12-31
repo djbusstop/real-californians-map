@@ -1,4 +1,4 @@
-"""Single-cohort scoring service.
+"""Single-cohort scoring service of the Complex People Population Model.
 
 Holds the survey records and the household-to-tract shares in memory, and
 exposes ``score_one_cohort()``, which finds a cohort's members and adds them up

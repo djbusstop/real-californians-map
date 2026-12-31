@@ -4,9 +4,9 @@ Notes from December 2026. Nothing here is built or planned; the point is to keep
 
 ## What the tool is
 
-Give it a description of a kind of person, and it returns how many live in each census tract.
+The **Complex People Population Model**. Give it a description of a kind of person, and it returns how many live in each census tract.
 
-Underneath is a **synthetic population**: every household in the Census Bureau's survey sample, placed in tracts so that each tract matches its published counts. The placement is done once and knows nothing about what it will be used for. The California Culture Map is one use of it.
+Underneath is a **synthetic population**: every household in the Census Bureau's survey sample, placed in tracts so that each tract matches its published counts. The placement is done once and knows nothing about what it will be used for. The map of California subcultures is one use of it.
 
 The Census already publishes tables for single traits. The tool is useful for **combinations** nobody publishes.
 

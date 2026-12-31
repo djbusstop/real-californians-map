@@ -1,4 +1,4 @@
-# Data pipeline
+# Complex People Population Model
 
 Python code that decides who belongs to each cohort and estimates which census tracts they live in. The method and its sources are in [METHODOLOGY.md](../METHODOLOGY.md).
 

@@ -210,7 +210,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="California Culture Map cohort scoring API",
+    title="Complex People Population Model API",
     description=(
         "Single-cohort scoring service. POST a cohort definition and "
         "receive tract-level scores plus the raw statistical diagnostics."

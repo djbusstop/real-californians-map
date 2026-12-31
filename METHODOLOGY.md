@@ -2,13 +2,23 @@
 
 ## What this is
 
-*Where Real Californians Live* is speculative cartography. It takes a cultural stereotype, writes it down as a set of census answers, and maps the people who fit. In the tradition of Rebecca Solnit's *Infinite City: A San Francisco Atlas* (2010), it uses geographic data to draw a social imaginary.
+This map is speculative cartography. It takes a cultural stereotype, writes it down as a set of census answers, and maps the people who fit. In the tradition of Rebecca Solnit's *Infinite City: A San Francisco Atlas* (2010), it uses geographic data to draw a social imaginary.
 
 The definition of a cohort is the hypothesis. The map tests whether the stereotype has a demographic footprint, given what the census asks. Some do: the bilingual baddie follows the geography of Spanish-speaking California. Others mostly do not. In the 2020 Census, ten survey areas with 4% of the population held 17% of same-sex married couples, in places such as Palm Springs, central San Francisco and West Hollywood. The other 83% lived in every part of the state. Both outcomes are findings.
 
 The definitions are subjective. Everything after them is a calculation that can be checked: who meets the definition, how many people they represent, and which census tracts they are estimated to live in.
 
+## What the model is for
+
+The Complex People Population Model estimates where people with **several characteristics at once** live. The Census Bureau's tract tables describe residents by one characteristic, or by a few together, but not by every combination (Nagle et al. 2014). For example, separate tables count renters aged 65 and over who live alone (B25011) and those with no vehicle (B25045), but none counts renters aged 65 and over who both live alone and have no vehicle.
+
+The survey records hold all of these answers for the same household, but give its location only to the PUMA (Public Use Microdata Area). The model combines the two sources to estimate the combination for each tract, an approach established in spatial microsimulation (Williamson, Birkin & Rees 1998).
+
+For a single characteristic that is already published by tract, the Census table is the better source.
+
 ## Overview
+
+Steps 1 to 4 are the **Complex People Population Model**. Step 5 is the map.
 
 1. A cohort is defined by survey answers: some that a person must give, and others that earn points.
 2. The definition is applied to every California record in the American Community Survey (ACS) microdata.
@@ -76,7 +86,7 @@ An answer can equal a value, be one of several, fall in a range, be at least or 
 | **Bilingual baddies** | Women aged 19–29, divorced, separated or never married, who speak another language at home and live with others | Personal care, healthcare support or sales job (3); speaks English well (1.5); income of $20,000–65,000 (1.5) | 0.6 |
 | **Crumbl cookie couple** | Aged 24–38, at least a year of college, half of a married couple who head the household, household income of $130,000 or more, works at least 35 hours a week, drives to work, rents or has a mortgage | Two or more cars (3); a house (2); has a mortgage (2) | 0.45 |
 | **Divorced wine moms** | Divorced or separated women aged 38–65 who are the householder or the householder's unmarried partner | Other income such as alimony (3); household income of $100,000 or more (3); children at home, owning the home, a detached house (2 each) | 0.43 |
-| **Moneybags** | Employed men aged 55–70, married at least twice, with an income of $150,000 or more, who are the householder or the householder's husband | Income of $200,000 or more (3); three or more people at home (3); drives to work (2); management, finance or law job (2) | 0.59 |
+| **Absolutely evil dads** | Employed men aged 55–70, married at least twice, with an income of $150,000 or more, who are the householder or the householder's husband | Income of $200,000 or more (3); three or more people at home (3); drives to work (2); management, finance or law job (2) | 0.59 |
 | **California hillbilly** | Aged 25 or over, no college, in a mobile home or detached house on an acre or more | Ten acres or more (3); three or more vehicles (2); income of $22,000 or less (2) | 0.42 |
 | **Crazy person on the bus** | Aged 25–55, disabled, on public health coverage, at or below the poverty line | Difficulty concentrating, remembering or deciding (5); last worked over five years ago or never (3); income of $10,000 or less (3); income at or below half the poverty line (3); living in noninstitutional group quarters (3) | 0.45 |
 
@@ -135,7 +145,7 @@ Results that rest on judgement should survive other reasonable choices (Alkire e
 | Queer leftist | 246% / 35% | 60% | 9% |
 | Crumbl cookie couple | 103% / 92% | 96% | 2% |
 | Divorced wine moms | 126% / 71% | 85% | 3% |
-| Moneybags | 100% / 72% | 84% | 6% |
+| Absolutely evil dads | 100% / 72% | 84% | 6% |
 | Bilingual baddies | 123% / 87% | 86% | 3% |
 | California hillbilly | 136% / 61% | 83% | 4% |
 | Crazy person on the bus | 123% / 75% | 88% | 4% |
@@ -220,13 +230,13 @@ The scale is the same for every cohort, so a smaller cohort has fewer dots. Dots
 
 **Same-sex couples are only partly visible.** The survey identifies couples that include the householder. It does not ask about sexual orientation, so single people cannot be identified.
 
-**Small cohorts rest on few surveyed people.** Moneybags has 2,817 surveyed members, about ten per PUMA. Measured with the 80 replicate weights supplied with PUMS, the typical PUMA total has a standard error of about 40% of its value for Moneybags, Queer leftist and California hillbilly, 30% for Married gays and Crazy person, and 15–17% for the other three. Statewide totals have standard errors of 0.7–2.3%.
+**Small cohorts rest on few surveyed people.** The Absolutely evil dads cohort has 2,817 surveyed members, about ten per PUMA. Measured with the 80 replicate weights supplied with PUMS, the typical PUMA total has a standard error of about 40% of its value for Absolutely evil dads, Queer leftist and California hillbilly, 30% for Married gays and Crazy person, and 15–17% for the other three. Statewide totals have standard errors of 0.7–2.3%.
 
 **Placement within a PUMA is an estimate.** The checks above suggest that roughly 7–18% of a group is placed in the wrong tract. Households that look the same in the 90 published counts are placed the same way, so anything else that separates them, such as belonging to a community, is missed. Same-sex couples are the clearest case.
 
 **People in group quarters are placed least well.** Dormitories, prisons and shelters stand in a few tracts, and the model knows only their total population. Tuccillo & Gaboardi (2023) report the same.
 
-**Rounding hides small counts.** A tract with fewer than five members shows no dot. That is where 18% of Moneybags live, and up to 6% of each other cohort. Other tracts round up, so the map as a whole shows 10% too few Moneybags and at most 3% too few of any other cohort.
+**Rounding hides small counts.** A tract with fewer than five members shows no dot. That is where 18% of Absolutely evil dads live, and up to 6% of each other cohort. Other tracts round up, so the map as a whole shows 10% too few Absolutely evil dads and at most 3% too few of any other cohort.
 
 **The map does not show margins of error**, for a cohort's size or for its placement.
 
