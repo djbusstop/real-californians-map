@@ -39,10 +39,10 @@ from service import TRACT_POP_VAR  # noqa: E402
 # (label, hidden variable, variables used to allocate it)
 TARGETS = [
     ("Spanish speakers", "C16001_003E", ["B03002_012E", "B22002_002E"]),
-    ("Married couples with children", "B11003_002E", ["B25024_002E", "B19001_016E"]),
+    ("Married couples", "B11003_002E", ["B25024_002E", "B19001_016E"]),
     ("SNAP households", "B22002_002E", ["B19057_002E", "B03002_012E"]),
     ("Public assistance households", "B19057_002E", ["B22002_002E"]),
-    ("Electric-heated households", "B25040_003E", ["B25032_010E", "B25040_007E"]),
+    ("Propane-heated households", "B25040_003E", ["B25032_010E", "B25040_007E"]),
     ("Income $200k+", "B19001_017E", ["B19001_016E", "B25024_002E"]),
     ("Transit commuters", "B08301_010E", ["B25024_005E", "B25024_006E", "B25024_009E"]),
 ]

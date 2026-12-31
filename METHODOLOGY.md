@@ -219,10 +219,10 @@ Each tract's share is scaled by one constant factor per PUMA and nothing else. F
 | Hidden count | Population only | With MOE weighting | Without (current) |
 |---|---|---|---|
 | Spanish speakers | 18.9% | 39.2% | 7.2% |
-| Married couples with children | 9.1% | 36.3% | 8.7% |
+| Married couples | 9.1% | 36.3% | 8.7% |
 | SNAP households | 23.5% | 42.4% | 22.3% |
 | Public assistance households | 28.4% | 46.5% | 24.9% |
-| Electric-heated households | 42.6% | 52.7% | 36.2% |
+| Propane-heated households | 42.6% | 52.7% | 36.2% |
 | Income $200k+ | 20.4% | 34.3% | 22.8% |
 | Transit commuters | 27.7% | 40.1% | 36.8% |
 
