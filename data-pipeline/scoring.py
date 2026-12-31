@@ -143,7 +143,12 @@ def score_subculture(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Series]
     The same form in geography, for choosing suitable land: Eastman (1999),
     https://www.geos.ed.ac.uk/~gisteac/gis_book_abridged/files/ch35.pdf
     Weights chosen by judgement: Alkire & Foster (2011),
-    https://doi.org/10.1016/j.jpubeco.2010.11.006
+    https://doi.org/10.1016/j.jpubeco.2010.11.006, and Decancq & Lugo (2009),
+    https://www.ophi.org.uk/sites/default/files/OPHI-wp18.pdf
+    Why the choice of traits matters more than exact weights: Dawes (1979),
+    https://doi.org/10.1037/0003-066X.34.7.571
+    Points and a cutoff used to target people: Schreiner (2011),
+    https://www.findevgateway.org/sites/default/files/publications/files/mfg-en-paper-a-simple-poverty-scorecard-for-timor-leste-sep-2011.pdf
     """
     gate = pd.Series(True, index=df.index)
     points = pd.Series(0.0, index=df.index)

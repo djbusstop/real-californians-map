@@ -81,6 +81,14 @@ The UK government measures poverty with the same kind of rule. A child counts as
 
 These sources support the form of the rule, not our particular numbers. The UK weights come from how common each item is, and ours are chosen by hand, which Alkire & Foster (2011) allow for when they are stated openly. Cutoffs are a judgement everywhere: Freeman calls the one used there "admittedly arbitrary" and repeats the analysis with another. Nobody can say who is truly a queer leftist, so we also report how much our choices matter (see "How much the cutoff and weights matter").
 
+### Why weights chosen by judgement are reasonable
+
+Points and a cutoff are widely used to pick out people within a larger group. Poverty scorecards give points for a household's answers to about ten questions, and a program serves those on one side of a cutoff it chooses (Schreiner 2011). Schreiner notes that accurate scorecards are often built from expert judgement alone.
+
+The exact weights matter less than it may seem. Dawes (1979) reviews studies that predicted a known outcome and finds that weights chosen by intuition, or even at random, did nearly as well as the best possible ones, as long as each trait pointed the right way. What matters is choosing the right traits. Decancq & Lugo (2009) survey the ways of setting weights and conclude that, with no agreed theory, a researcher has to rely on common sense, state the weights openly and test whether the results depend on them. We do both.
+
+There is a limit to this support. The scorecards and the studies Dawes reviews could be checked against a real outcome, and our cohorts cannot. The sources show that weighting by judgement is a sound way to apply a definition. They do not show that a definition is true.
+
 ### Step 1: Who is eligible
 
 Every `required` condition must hold. These conditions define the group and earn no points.
@@ -302,12 +310,15 @@ There is no randomness in the calculation. Dots are placed at random points insi
 - Alkire, S., & Foster, J. (2011). Counting and multidimensional poverty measurement. *Journal of Public Economics*, 95(7–8), 476–487. https://doi.org/10.1016/j.jpubeco.2010.11.006
 - Alkire, S., Foster, J., Seth, S., Santos, M. E., Roche, J. M., & Ballon, P. (2015). *Multidimensional Poverty Measurement and Analysis*. Oxford University Press. Ch. 8: https://ophi.org.uk/sites/default/files/2024-03/OPHIWP089_Ch8.pdf
 - Beckman, R. J., Baggerly, K. A., & McKay, M. D. (1996). Creating synthetic baseline populations. *Transportation Research Part A*, 30(6), 415–429.
+- Dawes, R. M. (1979). The robust beauty of improper linear models in decision making. *American Psychologist*, 34(7), 571–582. https://doi.org/10.1037/0003-066X.34.7.571
+- Decancq, K., & Lugo, M. A. (2009). *Setting weights in multidimensional indices of well-being and deprivation* (OPHI Working Paper 18). University of Oxford. https://www.ophi.org.uk/sites/default/files/OPHI-wp18.pdf
 - Deming, W. E., & Stephan, F. F. (1940). On a least squares adjustment of a sampled frequency table when the expected marginal totals are known. *Annals of Mathematical Statistics*, 11(4), 427–444.
 - Department for Work and Pensions. (2024). *Households below average income series: quality and methodology information report FYE 2023*. https://www.gov.uk/government/statistics/households-below-average-income-for-financial-years-ending-1995-to-2023/households-below-average-income-series-quality-and-methodology-information-report-fye-2023
 - Eastman, J. R. (1999). Multi-criteria evaluation and GIS. In P. A. Longley, M. F. Goodchild, D. J. Maguire, & D. W. Rhind (Eds.), *Geographical Information Systems* (2nd ed., pp. 493–502). Wiley. https://www.geos.ed.ac.uk/~gisteac/gis_book_abridged/files/ch35.pdf
 - Freeman, L. (2005). Displacement or succession? Residential mobility in gentrifying neighborhoods. *Urban Affairs Review*, 40(4), 463–491. https://doi.org/10.1177/1078087404273341
 - Nagle, N. N., Buttenfield, B. P., Leyk, S., & Spielman, S. (2014). Dasymetric modeling and uncertainty. *Annals of the Association of American Geographers*, 104(1), 80–95. https://pmc.ncbi.nlm.nih.gov/articles/PMC4109831/
 - Saisana, M., Saltelli, A., & Tarantola, S. (2005). Uncertainty and sensitivity analysis techniques as tools for the quality assessment of composite indicators. *Journal of the Royal Statistical Society: Series A*, 168(2), 307–323. https://doi.org/10.1111/j.1467-985X.2005.00350.x
+- Schreiner, M. (2011). *A simple poverty scorecard for Timor-Leste*. Microfinance Risk Management. https://www.findevgateway.org/sites/default/files/publications/files/mfg-en-paper-a-simple-poverty-scorecard-for-timor-leste-sep-2011.pdf
 - Solnit, R. (2010). *Infinite City: A San Francisco Atlas*. University of California Press.
 - Tanton, R., & Edwards, K. L. (Eds.). (2013). *Spatial Microsimulation: A Reference Guide for Users*. Springer.
 - Tuccillo, J. V., & Gaboardi, J. D. (2022). Likeness: a toolkit for connecting the social fabric of place to human dynamics. *Proceedings of the 21st Python in Science Conference*. https://proceedings.scipy.org/articles/majora-212e5952-014
