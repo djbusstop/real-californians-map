@@ -6,7 +6,7 @@ A Next.js app that draws the cohorts on a MapLibre map of California. To run it,
 
 - `app/page.tsx` reads `lib/library.json`, then loads each cohort's tract counts from `public/data/cohorts/<id>.json`. If a cohort has no file, it asks the scoring service (`POST /score`). If that fails too, the cohort is left off the map.
 - `components/MapView.tsx` loads the tract boundaries from `public/data/tracts_ca.geojson`, which is about 85 MB, and draws the dots. One dot is about 10 people, at a random point in the tract. The dots are placed again each time the page loads or a cohort is switched on or off.
-- The legend switches cohorts on and off, and a slider changes the dot size. The legend is hidden on screens up to 768 pixels wide.
+- The legend switches cohorts on and off, and a slider changes the dot size.
 
 ## Settings
 

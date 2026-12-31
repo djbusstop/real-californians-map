@@ -224,6 +224,11 @@ export default function MapView({ cohorts }: Props) {
       }),
       "bottom-right",
     );
+    // The credits open themselves when added. Start them closed, as they are
+    // after the map is dragged; the (i) button opens them.
+    containerRef.current
+      .querySelector(".maplibregl-ctrl-attrib")
+      ?.classList.remove("maplibregl-compact-show");
     mapRef.current = map;
 
     map.on("load", () => {
@@ -354,17 +359,18 @@ export default function MapView({ cohorts }: Props) {
         <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span className="dot-size-separator">· </span>
           <span>dot size</span>
-          <input
-            type="range"
-            min={0.8}
-            max={2.5}
-            step={0.1}
-            value={dotScale}
-            onChange={(e) => setDotScale(parseFloat(e.target.value))}
-            className="dot-size-slider"
-            style={{ width: 100, cursor: "pointer" }}
-            aria-label="Dot size scale"
-          />
+          <span className="dot-size-track">
+            <input
+              type="range"
+              min={0.8}
+              max={2.5}
+              step={0.1}
+              value={dotScale}
+              onChange={(e) => setDotScale(parseFloat(e.target.value))}
+              className="dot-size-slider"
+              aria-label="Dot size scale"
+            />
+          </span>
           <span style={{ minWidth: 28, textAlign: "right" }}>
             {dotScale.toFixed(1)}×
           </span>

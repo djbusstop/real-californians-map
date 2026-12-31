@@ -22,45 +22,52 @@ a {
   color: inherit;
 }
 
-/* Dot-size slider in the bottom-left readout (MapView). Custom thumb:
-   slightly lighter gray than the track, shorter than the browser default.
-   Track color, thumb color, and dimensions are set via webkit/moz
-   pseudo-elements for cross-browser consistency. */
+/* Dot-size slider in the bottom-left readout (MapView). The visible track is
+   the wrapper: 100px wide and 4px tall. The input over it is transparent and
+   44px tall, so that the bar is easy to touch, and its handle is 44px wide but
+   shows only a 14px circle. It is 30px wider than the track so that the circle
+   still travels from end to end. */
+.dot-size-track {
+  position: relative;
+  width: 100px;
+  height: 4px;
+  background: #d1d5db;
+  border-radius: 2px;
+}
 .dot-size-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 4px;
-  background: transparent;
+  position: absolute;
+  top: -20px;
+  left: -15px;
+  width: 130px;
+  height: 44px;
+  margin: 0;
   padding: 0;
+  background: transparent;
+  cursor: pointer;
 }
 .dot-size-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #9ca3af;
+  width: 44px;
+  height: 44px;
+  background: radial-gradient(circle, #9ca3af 6.5px, transparent 7.5px);
   border: none;
-  cursor: pointer;
-  margin-top: -5px;
 }
 .dot-size-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #9ca3af;
+  width: 44px;
+  height: 44px;
+  background: radial-gradient(circle, #9ca3af 6.5px, transparent 7.5px);
   border: none;
-  cursor: pointer;
 }
 .dot-size-slider::-webkit-slider-runnable-track {
-  height: 4px;
-  background: #d1d5db;
-  border-radius: 2px;
+  height: 44px;
+  background: transparent;
 }
 .dot-size-slider::-moz-range-track {
-  height: 4px;
-  background: #d1d5db;
-  border-radius: 2px;
+  height: 44px;
+  background: transparent;
 }
 
 /* On narrow viewports, hide the dot count / subculture count / 1 dot ≈ 10
