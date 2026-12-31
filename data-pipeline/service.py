@@ -95,6 +95,7 @@ def canonical_cohort_hash(cohort_def: dict) -> str:
       - vector entry `value` for set-valued ops (in, occupation_soc_major,
         industry_naics): sorted, deduplicated
       - `required: false` treated as absent
+      - `weight` left out for required entries, which earn no points
       - `weight` rounded to two decimals
 
     See cohort_api_spec.md §2.5.
@@ -109,12 +110,13 @@ def canonical_cohort_hash(cohort_def: dict) -> str:
             "field": entry["field"],
             "op": entry["op"],
             "value": _normalize_value(entry["op"], entry["value"]),
-            "weight": round(float(entry.get("weight", 1.0)), 2),
         }
         # required:false is equivalent to absent; normalize accordingly so
         # cosmetic differences in request shape do not change the hash.
         if entry.get("required"):
             norm["required"] = True
+        else:
+            norm["weight"] = round(float(entry.get("weight", 1.0)), 2)
         vector.append(norm)
     vector.sort(
         key=lambda e: (

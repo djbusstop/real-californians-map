@@ -78,7 +78,8 @@ class VectorEntry(BaseModel):
     field: str
     op: str
     value: Any
-    weight: float = Field(gt=0)
+    # Ignored when `required` is true: those conditions earn no points.
+    weight: float = Field(default=1.0, gt=0)
     required: bool = False
 
     @field_validator("field")

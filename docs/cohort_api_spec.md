@@ -153,7 +153,7 @@ Each entry in `vector` must have:
 | `field` | string | PUMS field name. Must be in the known fields list (see section 5). |
 | `op` | enum | One of `eq`, `in`, `range`, `gte`, `lte`, `occupation_soc_major`, `industry_naics`. See section 5.2. |
 | `value` | varies | Shape depends on `op`. See section 5.2. |
-| `weight` | float | Positive, conventionally 0.5 to 5. Higher values are more strongly defining. |
+| `weight` | float | Positive, conventionally 0.5 to 5. Higher values are more strongly defining. Defaults to 1. Ignored when `required` is true. |
 | `required` | bool | Optional, defaults to false. If true, this is a hard gate; records failing it are not cohort members regardless of soft score. |
 
 ### 2.5 Hash inputs
@@ -179,7 +179,7 @@ Normalization rules for hashing:
 - `vector` entries are sorted by `(field, op)` then by stringified `value`.
 - Within each entry, keys are emitted in alphabetical order.
 - `required: false` is treated as absent (default) for normalization.
-- `weight` is rounded to two decimal places.
+- `weight` is rounded to two decimal places, and left out for required entries.
 
 This ensures cosmetic differences in request shape do not produce
 different cache keys.
@@ -412,13 +412,14 @@ required gates exclude them.
 ### 5.3 Hard gates vs soft signals
 
 Conditions with `required: true` are hard gates: records failing them
-are not cohort members. This is the structural filter.
+are not cohort members. This is the structural filter. They earn no points.
 
 Conditions with `required: false` (or absent) are soft signals: records
 that satisfy them get the condition's weight added to their soft
 score. Records' weighted soft scores are normalized by the sum of soft
 weights, producing a value in [0, 1]. Records whose normalized soft
-score is below `threshold` are excluded.
+score is below `threshold` are excluded. With no soft signals, every record
+that passes the gates is a member.
 
 A record is a member if and only if it passes all hard gates and
 clears the threshold.
@@ -468,15 +469,12 @@ interpretability.
 
 ### 6.2 mean_fit_per_member
 
-Already computed in the existing pipeline as:
-
 ```
-mean_fit_per_member = weighted_soft_total / weighted_member_count / total_soft_weight
+mean_fit_per_member = Σ (fit × member × PWGTP) / Σ (member × PWGTP)
 ```
 
-where `total_soft_weight` is the sum of weights across the cohort's
-soft (non-required) conditions. Returns the fraction of the cohort
-vector's soft weight that the average member satisfies. Closer to 1
+The fraction of the cohort vector's soft weight that the average member
+satisfies. Closer to 1
 means members fit the vector tightly; closer to `threshold` means
 members barely qualify.
 
@@ -517,7 +515,7 @@ Reference points for "comfortable middle":
   certainly needs a gate.
 
 Calibration anchor: existing cohorts range from approximately 50,000
-(moneybags) to 1,000,000 (bilingual_baddie).
+(moneybags) to 500,000 (bilingual_baddie).
 
 Example phrasing:
 

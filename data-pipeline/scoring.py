@@ -2,7 +2,7 @@
 
 Owns the editorial layer of the pipeline: how individual PUMS person
 records get evaluated against a cohort's trait vector, gated by
-required conditions, summed into a soft fit score, thresholded into a
+required conditions, scored on the optional ones, thresholded into a
 binary membership indicator, and added up by PUMA.
 
 Methodology references live in METHODOLOGY.md ("Scoring") and in each
@@ -15,8 +15,8 @@ import pandas as pd
 
 
 # Default membership threshold τ. A PUMS record counts as a cohort member iff
-# every `required: true` condition in the trait vector passes AND the soft
-# similarity score is at or above this threshold. Override per cohort by
+# every `required: true` condition in the trait vector passes AND it earns at
+# least this share of the optional conditions' weight. Override per cohort by
 # adding `threshold:` to the cohort entry in web/lib/library.json. See
 # METHODOLOGY.md "Scoring" for rationale.
 DEFAULT_MEMBERSHIP_THRESHOLD: float = 0.5
@@ -121,49 +121,53 @@ def eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
 
 
 def score_subculture(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Series]:
-    """Compute the gate indicator and the soft similarity score per record.
+    """Find who is eligible for a cohort, and how well each of them fits it.
+
+    Required conditions decide who is eligible and earn nothing. Optional
+    conditions earn their weight when they match, and the fit score is the share
+    of that weight a record earns.
 
     Returns
     -------
     gate : pd.Series[bool]
-        True if every `required: true` condition passes for the record.
+        True if every `required: true` condition holds.
     fit_score : pd.Series[float]
-        Weighted soft similarity in [0, 1]. Zero for records whose gates
-        fail. The numerator sums `weight × match` over every condition
-        (required and soft); the denominator is the sum of weights, so the
-        score lies in [0, 1] for any gate-passing record.
+        Between 0 and 1; 0 for records that are not eligible. A cohort with no
+        optional conditions has nothing left to score, so everyone eligible gets 1.
 
-    Membership is then derived elsewhere via `compute_membership()`, which
-    applies the cohort's threshold τ to the fit score. See METHODOLOGY.md
-    "Scoring" for the membership rule.
+    Sources
+    -------
+    An entry requirement, then weighted points, then a cutoff: Aringer et al.
+    (2019), classification criteria for lupus, https://doi.org/10.1002/art.40930
+    A weighted share of yes/no conditions, with weights chosen by judgement:
+    Alkire & Foster (2011), https://doi.org/10.1016/j.jpubeco.2010.11.006
     """
     gate = pd.Series(True, index=df.index)
-    score = pd.Series(0.0, index=df.index)
-    weight_total = 0.0
-
+    points = pd.Series(0.0, index=df.index)
+    total = 0.0
     for cond in sub["vector"]:
-        weight = cond.get("weight", 1.0)
         match = eval_condition(df, cond)
         if cond.get("required"):
             gate &= match.astype(bool)
-        score += weight * match
-        weight_total += weight
+        else:
+            weight = cond.get("weight", 1.0)
+            points += weight * match
+            total += weight
 
-    if weight_total == 0:
-        return gate, pd.Series(0.0, index=df.index)
-    fit_score = (score / weight_total).where(gate, 0.0)
-    return gate, fit_score
+    fit_score = points / total if total else points + 1.0
+    return gate, fit_score.where(gate, 0.0)
 
 
 def compute_membership(
     gate: pd.Series, fit_score: pd.Series, threshold: float
 ) -> pd.Series:
-    """Binary cohort membership indicator per record.
+    """1 for cohort members, 0 for everyone else.
 
-    A record counts as a cohort member iff (a) every `required: true`
-    condition passes (gate = True) AND (b) the soft fit score is at or
-    above threshold. Returned as float (0.0 / 1.0) for compatibility with
-    downstream PWGTP-weighted aggregation.
+    A member is eligible and has a fit score at or above the threshold. The
+    threshold is the author's judgement of how close a fit is close enough, like
+    the poverty cutoff in Alkire & Foster (2011),
+    https://doi.org/10.1016/j.jpubeco.2010.11.006. How much it matters for each
+    cohort is measured by scripts/check_robustness.py.
     """
     return (gate & (fit_score >= threshold)).astype(float)
 
@@ -175,8 +179,10 @@ def aggregate_to_puma(df: pd.DataFrame, indicators: dict[str, pd.Series]) -> dic
 
     With membership as the input indicator, the output is the weighted
     population count of cohort members per PUMA, a well-defined population
-    total. The function also handles continuous indicators (e.g., the soft
-    fit score) for secondary-diagnostic aggregation.
+    total. Adding up the weights of everyone with a characteristic is how the
+    Census Bureau says to estimate from PUMS (Accuracy of the PUMS 2019-2023,
+    "Estimation"):
+    https://www2.census.gov/programs-surveys/acs/tech_docs/pums/accuracy/2019_2023AccuracyPUMS.pdf
     """
     out: dict[str, dict[str, float]] = {}
     for sub_id, indicator in indicators.items():

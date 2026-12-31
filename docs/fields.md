@@ -278,7 +278,7 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 - `spanish` — LANP equals 1200 (Spanish)
 - `percentile_gte` — value is at or above the Nth percentile of the column
 
-`required: true` on a condition makes it a hard gate (record scores 0 if not satisfied). Otherwise everything is a soft weight.
+`required: true` on a condition decides who is eligible and earns no points. Every other condition earns its weight.
 
 ---
 

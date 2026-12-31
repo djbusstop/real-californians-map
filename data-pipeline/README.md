@@ -64,7 +64,7 @@ The parquet validates against the full current `PERSON_VARS + HOUSING_VARS` colu
 `../web/lib/library.json` is the source of truth. Each cohort has:
 
 - `id`, `name`, `vibe` — display metadata
-- `vector` — list of conditions, each with `field`, `op`, `value`, `weight`, optional `required: true`
+- `vector` — list of conditions, each with `field`, `op`, `value`, and either `weight` or `required: true`
 - `threshold` — optional override for the per-cohort membership threshold (default 0.5)
 
 No cohort says where its members live. That is worked out for every household at once from the tables in `tract_tables.yaml`; see [METHODOLOGY.md](../METHODOLOGY.md), "Placing people in tracts". To add a table, list its cells and the survey answers that mean the same thing, then run `tests/test_tract_tables.py` and `tests/check_placement.py`.
@@ -84,7 +84,7 @@ The frontend POSTs each cohort to the running scoring service. No re-run of `dat
 - `spanish` — language at home is Spanish (LANP code 1200)
 - `percentile_gte` — field is >= the Nth percentile of the column
 
-`required: true` on a condition makes it a hard filter (record scores 0 if not satisfied). Use this for identity-defining gates (e.g., `SAME_SEX = 1` for the queer cohort). Soft signals belong without `required` — they nudge the score for character flavor without excluding records.
+`required: true` on a condition decides who is eligible and earns no points. Use it for what defines the group (e.g., `SAME_SEX = 1` for married gays). Every other condition earns its weight, and a member must earn at least `threshold` of the total. After changing a cohort, run `scripts/check_robustness.py` to see how much the result depends on the cutoff and weights.
 
 ## Module layout
 

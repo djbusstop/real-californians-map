@@ -42,21 +42,21 @@ The PUMS file is downloaded as bulk CSV from the Census FTP rather than via the 
 
 Each subculture is defined as a configuration record with three components:
 
-1. A **trait vector** of weighted conditions over PUMS variables. Each condition is one of: equals a value, in a set of values, in a numeric range, greater-or-equal-than, less-or-equal-than, in the top Nth percentile of the column, mapped to a NAICS sector, or mapped to an SOC major occupation group. Each condition carries a non-negative weight and may optionally be marked as `required` (a hard gate).
+1. A **trait vector** of weighted conditions over PUMS variables. Each condition is one of: equals a value, in a set of values, in a numeric range, greater-or-equal-than, less-or-equal-than, in the top Nth percentile of the column, mapped to a NAICS sector, or mapped to an SOC major occupation group. A condition is either `required`, deciding who is eligible, or optional, earning its weight towards the fit score.
 
-2. A **membership threshold** τ ∈ (0, 1], the cutoff applied to the soft fit score to derive a binary cohort membership indicator. A record counts as a cohort member iff every required condition passes AND the fit score is at or above τ. The default τ is 0.5, declared in the YAML `settings` block; cohorts may override per cohort. The threshold is the place where editorial intent about "how exclusive is this cohort" is concentrated.
+2. A **membership threshold** τ ∈ (0, 1], the share of the optional weight a person must earn to be a member. The default τ is 0.5, and a cohort can set its own. The threshold is the place where editorial intent about "how exclusive is this cohort" is concentrated.
 
 3. A **proxy-gap note** documented in the configuration, recording the categorical attributes that the trait vector cannot directly capture (e.g. gender identity, political affiliation, religious affiliation, consumption preferences). These notes are part of the published configuration for methodological transparency.
 
-The full configuration is in `data-pipeline/web/lib/library.json`.
+The full configuration is in `web/lib/library.json`.
 
 ### Cohorts in this implementation
 
 Six named cohorts are configured at the time of writing.
 
-- **Queer leftist** (`queer_leftist`). College-educated, urban, transit-using, creative-or-social-service occupation, often a student. SAME_SEX = 1 is a heavy soft signal but not a gate, so the cohort spans both partnered and single LGBTQ records plus lifestyle-aligned allies. τ = 0.45.
-- **Married gays** (`married_gays`). Any same-sex married couple. Over-represented in a few enclaves (central San Francisco, West Hollywood, Palm Springs) that demographic predictors do not explain, though most live elsewhere.
-- **Bilingual baddie** (`bilingual_baddie`). Young, female, non-English at home, service or healthcare-support work, mid-low income.
+- **Queer leftist** (`queer_leftist`). College-educated, urban, transit-using, creative-or-social-service occupation, often a student. SAME_SEX = 1 is a heavy soft signal but not a gate, so the cohort spans both partnered and single LGBTQ records plus lifestyle-aligned allies. τ = 0.39.
+- **Married gays** (`married_gays`). Same-sex married couples: a householder and their spouse. Over-represented in a few enclaves (central San Francisco, West Hollywood, Palm Springs) that demographic predictors do not explain, though most live elsewhere.
+- **Bilingual baddie** (`bilingual_baddie`). Young, female, non-English at home, mostly in service, sales or healthcare work, mid-low income. τ = 0.6, so that her work and income count and not only her age and language.
 - **Crumbl cookie couple** (`crumbl_cookie_couple`). 24-38, married, dual-earner ≥ $130k household income, full-time worker, recent mover, single-family detached or attached, two cars. Both homeowners-with-mortgage and renters qualify (homeowners weighted higher).
 - **California hillbilly** (`hill_people`). Adult, lives on 1+ acres, mobile home or detached single-family, off-grid heating fuel (wood, propane), low income, often disabled, settled. Concentrates in the Sierra foothills, North Coast, and northeastern California.
 - **Crazy person on the bus** (`crazy_person`). Below poverty line (gated), severely mentally-ill (DREM heavy), 25-55, often in shelters or group quarters, no plumbing, long-detached from labor force. Concentrates in inner-city tracts (Tenderloin, Skid Row, downtown Oakland) and working-class non-major cities (Stockton, Fresno, Bakersfield).
@@ -71,38 +71,34 @@ The vectors in this implementation observe the following modeling constraints.
 
 **No political affiliation as a variable.** Census data does not carry political affiliation. Where a cohort's typical character includes political dimensions, those dimensions are not directly measured; the proxy-gap note records this.
 
-**Hard gates reserved for structurally defining traits.** Most conditions are soft (weighted) signals that contribute fractionally to the score. Hard gates are reserved for variables that structurally define category membership rather than score it.
+**Required conditions reserved for defining traits.** Most conditions are optional and earn points. A condition is required only when nobody without it could belong.
 
 ## Scoring
 
-The membership rule is two-stage. We first compute a continuous fit score per record, then apply a per-cohort threshold to derive a binary cohort membership indicator. The PUMA-level estimand is then the weighted count of cohort members, a well-defined population total.
+Membership is decided in two steps: who is eligible, then who fits well enough. Members are then added up by PUMA.
 
-The approach connects directly to standard practice in synthetic-population microsimulation, where binary cohort criteria are applied to a tract-resolution synthetic dataset (Beckman, Baggerly & McKay 1996; Williamson, Birkin & Rees 1998; Tanton & Edwards 2013). The threshold-as-operating-point structure is also identical to operating-point selection on a continuous decision function in classifier evaluation (Hanley & McNeil 1982; Pepe 2003).
+The rule has the same form as the 2019 classification criteria for lupus (Aringer et al. 2019): an entry requirement, then weighted points, then a cutoff. The weighted sum of yes/no conditions with a cutoff is also how Alkire & Foster (2011) identify people in poverty across many kinds of deprivation. There is one important difference from the medical case. Those criteria were tested against doctors' diagnoses, and nobody can say who is truly a queer leftist. Our weights and cutoffs are judgements, as Alkire & Foster's are, so we report how much they matter (see "How much the cutoff and weights matter").
 
-### Stage 1: Fit score
+### Step 1: Who is eligible
 
-For each PUMS person record and each subculture, we compute a continuous fit score in [0, 1] as follows:
+Every `required` condition must hold. These conditions define the group and earn no points.
 
-1. Evaluate every condition in the subculture's trait vector against the record. Each condition returns 1 if satisfied, 0 if not.
-2. If any condition is marked as `required` and returns 0, the record's fit score is 0 (the gate fails closed).
-3. Otherwise the fit score is `Σ_i weight_i × match_i / Σ_i weight_i`, the weight-normalized fraction of the cohort vector matched by the record.
+### Step 2: Who fits
 
-Records that exactly satisfy the full vector score 1.0. Records that pass all gates but match none of the soft conditions score the gate-only baseline (the fraction of total vector weight contributed by required conditions).
-
-### Stage 2: Membership indicator
-
-Each cohort declares a threshold τ ∈ (0, 1] (default 0.5, settable in the YAML `settings` block, overridable per cohort). A record counts as a cohort member iff (a) its gate evaluates True AND (b) its fit score is at or above τ:
+Each optional condition that holds earns its weight. The fit score is the share of the optional weight a person earns, and a member is an eligible person whose score reaches the cohort's threshold τ:
 
 ```
-member(record, s) = 1   if   gate(record, s)   AND   fit_score(record, s) ≥ τ_s
-                  = 0   otherwise
+fit(person)    = Σ_i weight_i × match_i / Σ_i weight_i        over optional conditions
+member(person) = 1   if eligible and fit(person) ≥ τ,   otherwise 0
 ```
 
-The threshold operationalizes "how exclusive is this cohort." A cohort with τ = 0.3 admits records that capture roughly a third of the trait-vector weight; a cohort with τ = 0.7 admits only records that match most of the vector. Where external benchmarks exist (Williams Institute LGBTQ population estimates, Pew language statistics, county voter-registration totals), τ can be calibrated against them; otherwise τ is chosen editorially with stated rationale.
+If a cohort has no optional conditions, everyone eligible is a member. Married gays works this way.
 
-The threshold-based formulation is structurally identical to the operating-point selection problem in classifier evaluation (Hanley & McNeil 1982; Pepe 2003), with τ as the operating point on a continuous decision function.
+A fit score is not a probability. A score of 0.6 means a person earns 60% of the points, not that they have a 60% chance of belonging. Few people can reach 1, because some conditions exclude each other, such as owning and renting. Thresholds are therefore not comparable between cohorts.
 
-### Stage 3: PUMA aggregation
+Counting people who meet a rule in a population placed in small areas is standard practice in spatial microsimulation (Beckman, Baggerly & McKay 1996; Williamson, Birkin & Rees 1998; Tanton & Edwards 2013).
+
+### Step 3: Adding up by PUMA
 
 Each member indicator is weighted by the record's person weight (`PWGTP`, the integer count of real Californians the sampled record represents) and summed by PUMA:
 
@@ -110,15 +106,31 @@ Each member indicator is weighted by the record's person weight (`PWGTP`, the in
 y_p(s) = Σ_{records ∈ p}  member(record, s) × PWGTP(record)
 ```
 
-The result is a well-defined population total: the weighted count of cohort members in PUMA p. Placing people in tracts leaves it unchanged.
+Adding up weights is how the Census Bureau says to estimate from PUMS ([Accuracy of the PUMS](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/accuracy/2019_2023AccuracyPUMS.pdf), "Estimation"). The result is a well-defined population total: the weighted count of cohort members in PUMA p. Placing people in tracts leaves it unchanged.
 
-### Secondary diagnostics
+### How much the cutoff and weights matter
 
-Three within-cohort diagnostics are retained alongside the primary count, for transparency and threshold-sensitivity analysis. The scoring service returns them with each cohort.
+Results that rest on judgement should survive other reasonable choices (Alkire et al. 2015, ch. 8). `data-pipeline/scripts/check_robustness.py` moves each cutoff by 0.05, and separately multiplies every optional weight by a random number between 0.5 and 1.5, 200 times over, following Saisana, Saltelli & Tarantola (2005). It compares each result with the published cohort. "Same people" is the share of everyone in either version who is in both. "Moved" is the share of the cohort that ends up in a different PUMA. For the weights, the median is shown.
 
-- **Weighted gate-pass count:** `Σ gate × PWGTP`, the weighted count of records that pass the cohort's required conditions before the threshold filter is applied. The ratio `member_count / gate_pass_count` is the share of gate-passers who clear the threshold; values close to 1 indicate τ is loose, values close to 0 indicate τ is tight.
-- **Weighted soft total:** `Σ fit_score × PWGTP`, the weighted sum of fit scores across all gate-passing records. A continuous companion to the binary member count, useful for threshold-sensitivity analysis: it answers "what would the cohort size look like if we credited partial fit instead of binary membership?"
-- **Mean fit per member:** `Σ (fit × member × PWGTP) / Σ (member × PWGTP)`, the average fit score among cohort members. Values close to 1 indicate the cohort is dominated by textbook examples; values close to τ indicate the cohort is dominated by marginal qualifiers, which is a sign τ may be too low for the cohort's editorial intent.
+| | Size, cutoff 0.05 lower / higher | Weights: same people | Weights: moved |
+|---|---|---|---|
+| Queer leftist | 333% / 22% | 64% | 7% |
+| Crumbl cookie couple | 103% / 89% | 96% | 2% |
+| Divorced wine moms | 100% / 71% | 82% | 4% |
+| Moneybags | 100% / 72% | 84% | 6% |
+| Bilingual baddies | 123% / 87% | 88% | 2% |
+| California hillbilly | 136% / 61% | 84% | 4% |
+| Crazy person on the bus | 123% / 69% | 88% | 4% |
+
+Where a cohort lives is much steadier than who is in it. The number of queer leftists should not be read as an estimate of anything beyond this definition: it more than triples, or falls by almost four fifths, with a small move of the cutoff.
+
+### Other figures
+
+The scoring service returns these with each cohort.
+
+- **Weighted gate-pass count:** `Σ eligible × PWGTP`, the number of eligible people.
+- **Weighted soft total:** `Σ fit × PWGTP`, the eligible people's fit scores added up.
+- **Mean fit per member:** the average fit score of members. Close to τ means most only just belong.
 
 ### Interpretation
 
@@ -209,6 +221,8 @@ The PUMS field catalog (`data-pipeline/pums_fields.yaml`) is a strict enumeratio
 
 **Methodological basis.** Projecting a household-level fact onto person records is standard ACS practice and is documented in the Census Bureau's *Understanding and Using American Community Survey Data: What All Data Users Need to Know* (2020). The official poverty rate is the canonical example: a household-level threshold reported as a person-level statistic. For the specific case of same-sex household composition on ACS, the Williams Institute at UCLA Law has been doing this kind of household-to-person projection for over a decade (Gates & Newport at Gallup/Williams is the canonical line); the framing is that the person is the unit of analysis and the household trait is the exposure.
 
+**What the survey records.** Since 2019 the ACS has asked separately about same-sex and opposite-sex spouses and partners of the householder, which the Census Bureau did to fix known errors in counting same-sex couples ([guidance for data users](https://www.census.gov/topics/families/same-sex-couples/guidance.html)). It covers couples that include the householder only.
+
 **Interpretation.** `SAME_SEX = 1` on a person record means "lives in a same-sex household," not "is in a same-sex relationship." For a child in such a household, `SAME_SEX = 1` is a statement about home environment, not identity. Cohort definitions that gate on `SAME_SEX` should be written with that distinction in mind, because the data supports the claim "this tract has high density of persons in same-sex households," which is what the map actually shows.
 
 **Policy.** `SAME_SEX` is the project's *one* documented derivation exception. It exists because it propagates a household-level fact (the householder/partner relationship) onto person records, and the current cohort operators cannot express that join. If a future cohort definition reaches for a second household-level field as a person-level filter (e.g. `MULTG`, `LNGI`, `HUPAC`), the architecturally correct response is to build a generic `household_has` operator rather than add a second special-case derivation. The catalog should not accumulate ad-hoc derivations.
@@ -253,13 +267,13 @@ The map carries uncertainty from three sources:
 
 **The same-sex household indicator covers only a portion of LGBTQ Californians.** Roughly 20% of LGBTQ adults are in same-sex partnerships at any given time, so cohort definitions that depend on this indicator systematically under-represent single LGBTQ residents.
 
-**Cohort membership is sensitive to the threshold τ.** Membership is binary at the per-record level (a record is in or out of each cohort), but the rule that determines membership has one tunable parameter per cohort. Adjusting τ moves the cohort's membership boundary along the soft-fit gradient: a lower τ admits marginal qualifiers, a higher τ admits only textbook examples. Per-cohort sensitivity to τ has not been formally characterized in this implementation; a threshold sweep across `{0.3, 0.4, 0.5, 0.6, 0.7}` per cohort, reporting how member counts and tract-level geographies move, would be a natural extension. For cohorts where external benchmarks exist (Williams Institute LGBTQ population estimates, Pew language statistics, county-level voter-registration totals), τ can be calibrated against them.
+**Cohort membership is sensitive to the threshold τ.** Lowering it lets in people who fit less well and raising it keeps only the best fits. The effect is measured under "How much the cutoff and weights matter"; it is by far the largest for Queer leftist.
 
 **Cohorts can overlap.** Because cohorts are not mutually exclusive (a single individual may be a queer leftist *and* a bilingual baddie), sums of member counts across cohorts can exceed the state population. Within a single cohort, the count is a well-defined population total; across cohorts, the sum is interpretable only as the total of overlapping cohort participations, not as a partition of the state.
 
 **Placement assumes that similar households live in similar places.** Two households that look the same in the 90 published counts are placed the same way. Anything that separates them but is not in the tables, such as belonging to a community, is missed. Same-sex couples are the clearest case: the model places them only slightly better than population does. Combinations of traits absent from the tables are placed only as well as the traits they go with.
 
-**Small cohorts rest on few surveyed households.** Moneybags has 2,817 surveyed members, about ten per PUMA. Their placement within a PUMA depends heavily on those few households, and so does the PUMA total itself. Measured with the 80 replicate weights PUMS supplies for the purpose, the typical PUMA total has a standard error of about 40% of its value for Moneybags, Queer leftist and California hillbilly, 30% for Married gays and Crazy person, and 10–17% for the other three. Statewide totals are far steadier (0.5–2.3%). Fractions of a person are spread over many tracts, and a tract with fewer than five members shows no dot; that hides 10% of Moneybags and at most 3% of every other cohort.
+**Small cohorts rest on few surveyed households.** Moneybags has 2,817 surveyed members, about ten per PUMA. Their placement within a PUMA depends heavily on those few households, and so does the PUMA total itself. Measured with the 80 replicate weights PUMS supplies for the purpose, the typical PUMA total has a standard error of about 40% of its value for Moneybags, Queer leftist and California hillbilly, 30% for Married gays and Crazy person, and 15–17% for the other three. Statewide totals are far steadier (0.7–2.3%). Fractions of a person are spread over many tracts, and a tract with fewer than five members shows no dot. That is where 18% of Moneybags live, and up to 6% of the other cohorts. Other tracts round up, so the map as a whole shows 10% too few Moneybags and at most 3% too few of any other cohort.
 
 **Group quarters are placed least well.** Tuccillo & Gaboardi (2023) report the same. Dormitories, prisons and shelters stand in a few tracts, and the model knows only their total population.
 
@@ -283,11 +297,13 @@ There is no randomness in the calculation. Dots are placed at random points insi
 
 ## References
 
+- Alkire, S., & Foster, J. (2011). Counting and multidimensional poverty measurement. *Journal of Public Economics*, 95(7–8), 476–487. https://doi.org/10.1016/j.jpubeco.2010.11.006
+- Alkire, S., Foster, J., Seth, S., Santos, M. E., Roche, J. M., & Ballon, P. (2015). *Multidimensional Poverty Measurement and Analysis*. Oxford University Press. Ch. 8: https://ophi.org.uk/sites/default/files/2024-03/OPHIWP089_Ch8.pdf
+- Aringer, M., et al. (2019). 2019 European League Against Rheumatism/American College of Rheumatology classification criteria for systemic lupus erythematosus. *Arthritis & Rheumatology*, 71(9), 1400–1412. https://doi.org/10.1002/art.40930
 - Beckman, R. J., Baggerly, K. A., & McKay, M. D. (1996). Creating synthetic baseline populations. *Transportation Research Part A*, 30(6), 415–429.
 - Deming, W. E., & Stephan, F. F. (1940). On a least squares adjustment of a sampled frequency table when the expected marginal totals are known. *Annals of Mathematical Statistics*, 11(4), 427–444.
-- Hanley, J. A., & McNeil, B. J. (1982). The meaning and use of the area under a receiver operating characteristic (ROC) curve. *Radiology*, 143(1), 29–36.
 - Nagle, N. N., Buttenfield, B. P., Leyk, S., & Spielman, S. (2014). Dasymetric modeling and uncertainty. *Annals of the Association of American Geographers*, 104(1), 80–95. https://pmc.ncbi.nlm.nih.gov/articles/PMC4109831/
-- Pepe, M. S. (2003). *The Statistical Evaluation of Medical Tests for Classification and Prediction*. Oxford University Press.
+- Saisana, M., Saltelli, A., & Tarantola, S. (2005). Uncertainty and sensitivity analysis techniques as tools for the quality assessment of composite indicators. *Journal of the Royal Statistical Society: Series A*, 168(2), 307–323. https://doi.org/10.1111/j.1467-985X.2005.00350.x
 - Solnit, R. (2010). *Infinite City: A San Francisco Atlas*. University of California Press.
 - Tanton, R., & Edwards, K. L. (Eds.). (2013). *Spatial Microsimulation: A Reference Guide for Users*. Springer.
 - Tuccillo, J. V., & Gaboardi, J. D. (2022). Likeness: a toolkit for connecting the social fabric of place to human dynamics. *Proceedings of the 21st Python in Science Conference*. https://proceedings.scipy.org/articles/majora-212e5952-014

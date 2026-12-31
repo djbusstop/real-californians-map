@@ -4,7 +4,7 @@
     "name": "Queer leftist",
     "vibe": "takes the bus to therapy. hates capitalism but isn't bad at it",
     "color": "#0d9488",
-    "threshold": 0.45,
+    "threshold": 0.39,
     "vector": [
       {
         "field": "SAME_SEX",
@@ -19,14 +19,12 @@
           18,
           40
         ],
-        "weight": 1.5,
         "required": true
       },
       {
         "field": "SCHL",
         "op": "gte",
         "value": 19,
-        "weight": 1.5,
         "required": true
       },
       {
@@ -48,14 +46,12 @@
         "field": "LAPTOP",
         "op": "eq",
         "value": 1,
-        "weight": 1.5,
         "required": true
       },
       {
         "field": "BROADBND",
         "op": "eq",
         "value": 1,
-        "weight": 1,
         "required": true
       },
       {
@@ -66,7 +62,6 @@
           2,
           3
         ],
-        "weight": 1,
         "required": true
       },
       {
@@ -76,7 +71,6 @@
           1,
           2
         ],
-        "weight": 1,
         "required": true
       },
       {
@@ -442,14 +436,12 @@
           24,
           38
         ],
-        "weight": 2,
         "required": true
       },
       {
         "field": "SCHL",
         "op": "gte",
         "value": 19,
-        "weight": 1.5,
         "required": true
       },
       {
@@ -459,14 +451,12 @@
           1,
           2
         ],
-        "weight": 1.5,
         "required": true
       },
       {
         "field": "WKHP",
         "op": "gte",
         "value": 35,
-        "weight": 1,
         "required": true
       },
       {
@@ -479,7 +469,6 @@
           23,
           24
         ],
-        "weight": 1,
         "required": true
       },
       {
@@ -488,7 +477,6 @@
         "value": [
           1
         ],
-        "weight": 2,
         "required": true
       },
       {
@@ -498,7 +486,6 @@
           1,
           3
         ],
-        "weight": 1,
         "required": true
       },
       {
@@ -517,14 +504,12 @@
         "field": "HHT",
         "op": "eq",
         "value": 1,
-        "weight": 1.5,
         "required": true
       },
       {
         "field": "HINCP",
         "op": "gte",
         "value": 130000,
-        "weight": 1.5,
         "required": true
       },
       {
@@ -631,13 +616,12 @@
     "name": "Divorced wine moms",
     "vibe": "kept the house. kept the good glasses.",
     "color": "#831843",
-    "threshold": 0.55,
+    "threshold": 0.43,
     "vector": [
       {
         "field": "SEX",
         "op": "eq",
         "value": 2,
-        "weight": 1,
         "required": true
       },
       {
@@ -647,7 +631,6 @@
           3,
           4
         ],
-        "weight": 1,
         "required": true
       },
       {
@@ -657,7 +640,6 @@
           38,
           65
         ],
-        "weight": 1,
         "required": true
       },
       {
@@ -668,7 +650,6 @@
           22,
           24
         ],
-        "weight": 1,
         "required": true
       },
       {
@@ -745,13 +726,12 @@
     "name": "Moneybags",
     "vibe": "it's morning in america and the kids still haven't moved out.",
     "color": "#ca8a04",
-    "threshold": 0.72,
+    "threshold": 0.59,
     "vector": [
       {
         "field": "SEX",
         "op": "eq",
         "value": 1,
-        "weight": 1,
         "required": true
       },
       {
@@ -761,14 +741,12 @@
           55,
           70
         ],
-        "weight": 1,
         "required": true
       },
       {
         "field": "MAR",
         "op": "eq",
         "value": 1,
-        "weight": 1,
         "required": true
       },
       {
@@ -778,7 +756,6 @@
           2,
           3
         ],
-        "weight": 1,
         "required": true
       },
       {
@@ -788,7 +765,6 @@
           20,
           21
         ],
-        "weight": 1,
         "required": true
       },
       {
@@ -798,14 +774,12 @@
           1,
           2
         ],
-        "weight": 1,
         "required": true
       },
       {
         "field": "PINCP",
         "op": "gte",
         "value": 150000,
-        "weight": 1,
         "required": true
       },
       {
@@ -880,19 +854,18 @@
     "name": "Bilingual baddies",
     "vibe": "she's bilingual, she has to work, and she's fine with it DAMN",
     "color": "#f97316",
+    "threshold": 0.6,
     "vector": [
       {
         "field": "SEX",
         "op": "eq",
         "value": 2,
-        "weight": 1.5,
         "required": true
       },
       {
         "field": "LANX",
         "op": "eq",
         "value": 1,
-        "weight": 2,
         "required": true
       },
       {
@@ -902,7 +875,6 @@
           19,
           29
         ],
-        "weight": 2,
         "required": true
       },
       {
@@ -913,7 +885,6 @@
           4,
           5
         ],
-        "weight": 1.5,
         "required": true
       },
       {
@@ -926,7 +897,6 @@
           5,
           7
         ],
-        "weight": 1,
         "required": true
       },
       {
@@ -1015,19 +985,18 @@
     "name": "California hillbilly",
     "vibe": "acid-dropping libertarian racists with more guns than teeth",
     "color": "#15803D",
+    "threshold": 0.42,
     "vector": [
       {
         "field": "AGEP",
         "op": "gte",
         "value": 25,
-        "weight": 1,
         "required": true
       },
       {
         "field": "SCHL",
         "op": "lte",
         "value": 17,
-        "weight": 1.5,
         "required": true
       },
       {
@@ -1050,7 +1019,6 @@
         "field": "ACR",
         "op": "gte",
         "value": 2,
-        "weight": 2,
         "required": true
       },
       {
@@ -1060,7 +1028,6 @@
           1,
           2
         ],
-        "weight": 1,
         "required": true
       },
       {
@@ -1237,6 +1204,7 @@
     "name": "Crazy person on the bus",
     "vibe": "yells at the bus stop, talks to themself on the way to nowhere in particular, isn't well, isn't OK",
     "color": "#2e3745",
+    "threshold": 0.42,
     "vector": [
       {
         "field": "AGEP",
@@ -1245,21 +1213,18 @@
           25,
           55
         ],
-        "weight": 1,
         "required": true
       },
       {
         "field": "DIS",
         "op": "eq",
         "value": 1,
-        "weight": 2,
         "required": true
       },
       {
         "field": "PUBCOV",
         "op": "eq",
         "value": 1,
-        "weight": 2,
         "required": true
       },
       {
@@ -1338,7 +1303,6 @@
         "field": "POVPIP",
         "op": "lte",
         "value": 100,
-        "weight": 2,
         "required": true
       },
       {
@@ -1455,23 +1419,24 @@
         "field": "SAME_SEX",
         "op": "eq",
         "value": 1,
-        "weight": 2,
         "required": true
       },
       {
         "field": "MAR",
         "op": "eq",
         "value": 1,
-        "weight": 2,
         "required": true
       },
       {
-        "field": "AGEP",
-        "op": "gte",
-        "value": 18,
-        "weight": 0.5
+        "field": "RELSHIPP",
+        "op": "in",
+        "value": [
+          20,
+          23
+        ],
+        "required": true
       }
     ],
-    "proxy_gap": "Captures same-sex married couples. PUMS classifies same-sex married spouses via RELSHIPP=23,\nwhich is what SAME_SEX is derived from. Doesn't distinguish lesbian from gay-male couples."
+    "proxy_gap": "Same-sex married couples who own or rent the home they live in: the householder and their spouse\n(RELSHIPP 20 and 23). Other married people in the same home, such as parents, are not counted.\nNeither are couples living in someone else's home, because the census only records how each person is\nrelated to the householder. Doesn't distinguish lesbian from gay-male couples."
   }
 ]

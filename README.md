@@ -47,7 +47,7 @@ Then open http://localhost:3000.
 
 ## Editing subcultures
 
-Open `web/lib/library.json` and edit any vector. Every condition has a field, an operator, a value, and a weight. `required: true` makes a condition a hard gate; otherwise it's a soft signal that nudges the score. Reload the page; the frontend POSTs each cohort to the scoring service and renders the response. Re-scoring an unchanged cohort is instant (content-hash cached server-side).
+Open `web/lib/library.json` and edit any vector. Every condition has a field, an operator and a value. `required: true` means only people who meet it are eligible; any other condition has a weight, and people need enough points to belong. Reload the page; the frontend POSTs each cohort to the scoring service and renders the response. Re-scoring an unchanged cohort is instant (content-hash cached server-side).
 
 `data-pipeline/pums_fields.yaml` is the catalog of every census variable the pipeline loads, with inline comments describing each. `docs/fields.md` is a longer-form reference.
 
