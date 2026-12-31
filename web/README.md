@@ -24,8 +24,8 @@ If the service isn't running, the map shows an error boundary with a hint to sta
 
 - Reads `lib/library.json` for the cohort definitions and metadata.
 - Loads the tract GeoJSON on first paint.
-- POSTs each cohort definition to `POST /score` on the scoring service; the response carries tract-level scores plus the model's raw statistical diagnostics. Responses are content-hash cached server-side, so refreshing is fast.
-- Renders each cohort as random dots inside the tracts where it concentrates. One dot represents about 20 weighted cohort-equivalent people.
+- POSTs each cohort definition to `POST /score` on the scoring service; the response carries tract-level scores plus summary figures. Responses are content-hash cached server-side, so refreshing is fast.
+- Renders each cohort as random dots inside the tracts where it concentrates. One dot represents about 10 people.
 - Sidebar lists the cohorts; click to toggle each on or off. Multiple cohorts can render simultaneously, each with its own color.
 - Mobile-responsive layout: sidebar slides in and out via a toggle button at narrow viewports.
 - Map is clipped to California's land area, so dots never fall in the ocean or the Bay.
@@ -33,11 +33,11 @@ If the service isn't running, the map shows an error boundary with a hint to sta
 
 ## Configurable knobs
 
-- `DOTS_PER_UNIT` in `components/MapView.tsx` controls dot density. Currently 20 (one dot ≈ 20 weighted people). Lower = more dots = denser visual.
+- `DOTS_PER_UNIT` in `components/MapView.tsx` controls dot density. Currently 10 (one dot ≈ 10 people). Lower = more dots = denser visual.
 - The zoom-radius interpolation expression in `components/MapView.tsx` controls dot size at each zoom level. Edit the array of `(zoom, radius)` pairs inside the `circle-radius` paint property.
 - `COLORS` in `lib/colors.ts` is the single source of truth for cohort colors. Edit one map there and the sidebar, dots, and mobile legend all update consistently.
 - `COHORT_API_BASE` in `lib/constants.ts` points the frontend at the scoring service URL.
-- Cohort definitions, trait vectors, and tract marginals live in `lib/library.json`. Edit there and reload; the frontend re-posts to the service and the response renders.
+- Cohort definitions and trait vectors live in `lib/library.json`. Edit there and reload; the frontend re-posts to the service and the response renders.
 
 ## File structure
 
@@ -63,4 +63,4 @@ public/
 
 ## Methodology
 
-For the analytical layer (cohort definitions, scoring, small-area estimation, diagnostics, limitations), see [METHODOLOGY.md](../METHODOLOGY.md) at the project root.
+For the analytical layer (cohort definitions, scoring, placing people in tracts, limitations), see [METHODOLOGY.md](../METHODOLOGY.md) at the project root.

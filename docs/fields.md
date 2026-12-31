@@ -159,7 +159,6 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 | Field | Description | Useful values |
 |---|---|---|
 | `PWGTP` | Person weight (count of real people the record represents) | integer |
-| `PWGTP1`-`PWGTP80` | Replicate weights for variance estimation | integer |
 
 ---
 
@@ -257,7 +256,6 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 | Field | Description | Useful values |
 |---|---|---|
 | `WGTP` | Housing unit weight | integer |
-| `WGTP1`-`WGTP80` | Replicate weights | integer |
 
 ---
 

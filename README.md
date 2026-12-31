@@ -34,7 +34,7 @@ python scripts/generate_clipped_tracts.py
 uvicorn server:app --host 0.0.0.0 --port 8000
 ```
 
-The server loads the parquet, tract↔PUMA crosswalk, spatial weights, PUMA centroids, and tract population marginal at startup (~5-15s with warm caches), then serves `POST /score`. Responses are cached on disk by content hash.
+The server loads the survey and places every household in a tract, which takes about half a minute, then serves `POST /score`. Responses are cached on disk by content hash. The first start downloads the Census tract tables and needs a free [Census API key](https://api.census.gov/data/key_signup.html) in `CENSUS_API_KEY`.
 
 **3. Run the web app.** From `web/`:
 
@@ -53,13 +53,14 @@ Open `web/lib/library.json` and edit any vector. Every condition has a field, an
 
 ## Methodology
 
-See [METHODOLOGY.md](./METHODOLOGY.md) for the full description of data sources, scoring, small-area estimation, dot density rendering, and limitations.
+See [METHODOLOGY.md](./METHODOLOGY.md) for the full description of data sources, scoring, placing people in tracts, dot density rendering, and limitations.
 
 ## Data sources
 
 - ACS Public Use Microdata Sample (PUMS), 2023 5-Year, California (~5% pooled sample, ~2M person records)
-- ACS 5-Year Detailed Tables, 2023, tract level (for marginals, fetched on demand per cohort)
-- TIGER/Line shapefiles for census tract and PUMA boundaries
+- ACS 5-Year Detailed Tables, 2023, tract level (to place people in tracts)
+- 2020 Census Demographic and Housing Characteristics File, tract level (to check the result)
+- TIGER/Line shapefiles for census tract boundaries
 - Census Bureau tract-to-PUMA crosswalk
 - OpenFreeMap (positron style) for the basemap
 

@@ -1,8 +1,8 @@
 """Checks where people are placed against published Census counts.
 
 1. Fit: for each group in tract_tables.yaml, the share of tracts where our
-   count is within the published margin of error. Tuccillo & Gaboardi (2022)
-   expect at least 90% for small areas.
+   count is within the published margin of error. Tuccillo & Gaboardi (2023)
+   report at least 90% in small areas with the same method, so we ask for that.
 
 2. Independent counts: the 2020 Census counted everyone, and none of its counts
    are given to the model. Each comparison is a combination the model has to
@@ -39,7 +39,7 @@ from tract_tables import (  # noqa: E402
 )
 
 CENSUS_2020 = "2020/dec/dhc"
-FIT_STANDARD = 0.90
+FIT_REQUIRED = 0.90
 
 
 def comparisons(df):
@@ -75,7 +75,7 @@ def check_fit(state) -> bool:
     print(f"\nWithin the published margin of error: {overall:.1%} of counts")
     for name in sorted(within, key=within.get)[:5]:
         print(f"  lowest: {name} {within[name]:.0%}")
-    return bool(overall >= FIT_STANDARD)
+    return bool(overall >= FIT_REQUIRED)
 
 
 def check_against_2020_census(state) -> bool:

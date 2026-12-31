@@ -11,7 +11,7 @@ error states, and caching mechanics. Examples are included throughout.
 
 The intended reader is anyone implementing either side of the boundary:
 the frontend developer wiring the chat UI to the API, the backend developer
-wrapping `pipeline.py` as endpoints, and the prompt engineer encoding the
+wrapping the pipeline as endpoints, and the prompt engineer encoding the
 chatbot's interpretive layer.
 
 ## Design principles
@@ -26,7 +26,7 @@ This spec is constrained by four principles, in order of priority:
    thresholds bake editorial decisions into the schema.
 4. **Academically defensible.** The patterns of cohort behavior identified
    so far (broadly distributed, demographically anchored, historically
-   clustered) are interpretive findings per paper Section 9, not mechanical
+   clustered) are interpretive findings, not mechanical
    classifications, and they are not a closed set. New patterns may emerge
    as the library grows. They live in the LLM's prose, not in the API
    contract. See section 4 of this document for the underlying paradigm.
@@ -66,8 +66,7 @@ requests hit cache and return in under 200 ms.
   scores into existing state, and adds the cohort to `selectedIds` so
   the map renders it.
 - **Backend (FastAPI)**: validates the request, computes the content
-  hash, checks the marginal cache, runs the pipeline for this one
-  cohort, writes `response_<hash>.json` (the full response, including
+  hash, runs the pipeline for this one cohort, writes `response_<hash>.json` (the full response, including
   inline tract_scores) to disk, returns the response.
 - **LLM (Anthropic API, called from backend)**: handles the conversation
   with the user. Drafts the cohort YAML. Asks the user early on which
@@ -96,10 +95,6 @@ Content-Type: application/json
   "name": "Crocs people",
   "vibe": "comfortable shoes, don't @ me",
   "threshold": 0.5,
-  "tract_marginals": [
-    "B19001_009E",
-    "B25024_002E"
-  ],
   "vector": [
     {
       "field": "AGEP",
@@ -127,9 +122,12 @@ Content-Type: application/json
 | `name` | string | yes | Display name. Not used in scoring. |
 | `vibe` | string | yes | The editorial flavor line. Not used in scoring. Presentation only. |
 | `threshold` | float | no | Membership threshold τ in (0, 1]. Defaults to 0.5. |
-| `tract_marginals` | array of strings | yes | ACS census table codes (e.g., `B19001_017E`). 1 to 6 entries recommended; more than 6 risks multicollinearity. Hard upper bound: 8. |
 | `vector` | array of vector entries | yes | The weighted condition list. At least one entry must have `required: true`. |
 | `proxy_gap` | string | no | Documentation of what the data can and cannot capture. Stored, not used in scoring. |
+
+A cohort does not say where its members live. The service works that out for
+every household at once (METHODOLOGY.md, "Placing people in tracts"). Unknown
+keys, including the `tract_marginals` older clients send, are ignored.
 
 Note the deliberate absence of any `cohort_type` field. The user's
 self-classification of cohort behavior lives in the chat conversation;
@@ -166,7 +164,6 @@ of a canonical JSON serialization of:
 ```
 {
   "threshold": <float>,
-  "tract_marginals": <sorted array of strings>,
   "vector": <vector array, normalized order and key set>
 }
 ```
@@ -183,7 +180,6 @@ Normalization rules for hashing:
 - Within each entry, keys are emitted in alphabetical order.
 - `required: false` is treated as absent (default) for normalization.
 - `weight` is rounded to two decimal places.
-- `tract_marginals` is sorted lexicographically and deduplicated.
 
 This ensures cosmetic differences in request shape do not produce
 different cache keys.
@@ -208,18 +204,7 @@ different cache keys.
     "mean_fit_per_member": 0.74,
     "concentration_index": 0.42,
     "n_pumas_nonzero": 268,
-    "n_pumas_total": 281,
-    "r_squared": 0.58,
-    "loocv_r_squared": 0.56,
-    "morans_i_residual": 0.12,
-    "morans_i_z_score": 3.8,
-    "morans_i_p_value": 0.00014,
-    "residual_std": 132.4,
-    "lambda_chosen": 10.0,
-    "fay_herriot_median_gamma": 0.93,
-    "feature_names": ["population", "B19001_009E", "B25024_002E"],
-    "feature_coefs": [0.0, 286.3, 41.2],
-    "marginal_reliability_summary": "B19001_009E: 89% caution, 8% unreliable; B25024_002E: 36% caution, 5% unreliable"
+    "n_pumas_total": 281
   }
 }
 ```
@@ -247,28 +232,16 @@ Every field is a raw statistical quantity with a defined formula or
 standard reference. There are no derived enums or composite scores.
 The LLM's system prompt instructs which fields are appropriate to
 surface in conversational prose (population count, qualitative
-descriptions of shape) versus which are used internally for
-interpretation but never quoted (R², Moran's I, etc.).
+descriptions of shape).
 
 | Field | Type | Definition | Reference |
 |-------|------|------------|-----------|
-| `weighted_member_count` | int | PWGTP-weighted count of PUMS records passing all hard gates and clearing threshold. The population estimate. | Standard SAE population total, Rao and Molina 2015 §1.3. |
+| `weighted_member_count` | int | PWGTP-weighted count of PUMS records passing all hard gates and clearing threshold. The population estimate. | Survey-weighted total. |
 | `weighted_gate_pass` | int | PWGTP-weighted count of records passing all hard gates (before threshold check). | Same. |
-| `mean_fit_per_member` | float in [0, 1] | Average soft-score among cohort members, normalized by the cohort vector's maximum possible weight. | Project-defined diagnostic, METHODOLOGY.md §6. |
-| `concentration_index` | float in [0, 1] | Gini coefficient of EBLUP PUMA estimates. 0 = perfectly uniform across PUMAs, 1 = all weight in one PUMA. | Gini 1912; standard inequality measure. See section 6.1 for formula. |
-| `n_pumas_nonzero` | int | Count of PUMAs with EBLUP estimate strictly above zero. 281 total in CA. | |
+| `mean_fit_per_member` | float in [0, 1] | Average soft-score among cohort members, normalized by the cohort vector's maximum possible weight. | Project-defined diagnostic, METHODOLOGY.md, "Secondary diagnostics". |
+| `concentration_index` | float in [0, 1] | Gini coefficient of the PUMA member counts. 0 = perfectly uniform across PUMAs, 1 = all weight in one PUMA. | Gini 1912; standard inequality measure. See section 6.1 for formula. |
+| `n_pumas_nonzero` | int | Count of PUMAs with at least one member. 281 total in CA. | |
 | `n_pumas_total` | int | 281 for CA. Included for reference. | |
-| `r_squared` | float | In-sample R² of the ridge-NNLS fit at the PUMA level. | Standard. |
-| `loocv_r_squared` | float | Leave-one-out cross-validation R². The honest fit indicator. | Standard cross-validation; Hastie, Tibshirani, and Friedman 2009 §7.10. |
-| `morans_i_residual` | float | Spatial autocorrelation in regression residuals under queen contiguity. | Moran 1950; Cliff and Ord 1981. |
-| `morans_i_z_score` | float | Standardized Moran's I. | Same. |
-| `morans_i_p_value` | float | Two-sided p-value for spatial autocorrelation. | Same. |
-| `residual_std` | float | Standard deviation of regression residuals. | Standard. |
-| `lambda_chosen` | float | Ridge penalty selected via LOOCV grid. | Hoerl and Kennard 1970. |
-| `fay_herriot_median_gamma` | float in [0, 1] | Median shrinkage weight across PUMAs. High γ = PUMA direct estimates dominate; low γ = model predictions dominate. | Fay and Herriot 1979. |
-| `feature_names` | array of strings | Feature column names including population baseline. | |
-| `feature_coefs` | array of floats | Back-transformed coefficients (z-score scale undone). | |
-| `marginal_reliability_summary` | string | Human-readable summary of tract-level CV diagnostics for the chosen marginals (caution band ≥ 12%, unreliable band ≥ 40%). | Census Bureau 2020 ch. 7; Spielman and Singleton 2015. |
 
 ### 3.4 tract_scores shape
 
@@ -283,8 +256,8 @@ The `tract_scores` value in the response is a nested object:
 ```
 
 Outer keys are 11-character census tract GEOIDs. Inner objects have a
-single key: the cohort id. Values are EBLUP estimates after raking
-to tract level, rounded to one decimal place, float type.
+single key: the cohort id. Values are the estimated number of
+members in the tract, rounded to one decimal place, float type.
 
 Tracts with zero or undefined cohort presence are omitted (rather than
 included with a zero value) to keep the payload small.
@@ -331,20 +304,11 @@ analytic ambition. Three implications follow:
    from the latest batch run and reflects whatever the library
    currently contains.
 
-The methodology aligns with paper Section 9 directly:
-
-> "The diagnostics must be read in conversation with the archetype's
-> editorial intent rather than as standalone pass-fail tests. A high
-> residual Moran's I is a problem when the archetype is supposed to
-> be broadly distributed but a finding when the archetype is supposed
-> to be culturally clustered." (Section 9)
-
 This commitment shapes the API contract. The API does not return a
 `cohort_type` enum because the same raw stats can support different
 interpretive conclusions depending on what the cohort author imagined.
-Pre-defining thresholds for the patterns would contradict the paper's
-central methodological position by treating diagnostics as mechanical
-pass/fail rather than as evidence to be interpreted.
+Pre-defining thresholds for the patterns would treat the figures as
+mechanical pass/fail rather than as evidence to be interpreted.
 
 ### 4.1 How patterns appear in the conversation
 
@@ -368,20 +332,21 @@ project, used as anchors for qualitative interpretation. The table
 should be regenerated whenever the cohort library or the pipeline
 changes; values are not constants of the universe.
 
-| Existing cohort | Author's stated pattern | concentration_index | loocv_r² | morans_i_residual | morans_i_p | Notes |
-|-----------------|-------------------------|---------------------|----------|-------------------|------------|-------|
-| crumbl_cookie_couple | broadly distributed | 0.32 | 0.47 | 0.48 | < 0.001 | Suburban diffuse pattern matched author's intent. |
-| bilingual_baddie | demographically anchored | 0.42 | 0.86 | 0.25 | < 0.001 | Sharp on language marginals; clean fit. |
-| queer_leftist | demographically anchored | 0.45 | 0.67 | 0.04 | 0.17 | Cleanest fit in the library. |
-| teen_boy | demographically anchored | 0.40 | 0.56 | 0.24 | < 0.001 | Some unexplained spatial structure remaining. |
-| hill_people | historically clustered | 0.55 | 0.77 | 0.26 | < 0.001 | Tight on rural-housing marginals. |
-| crazy_person | historically clustered | 0.50 | 0.61 | 0.09 | 0.006 | Tenderloin/Skid-Row concentration. |
-| married_gays | historically clustered | 0.45 | 0.20 | 0.12 | < 0.001 | Low R² is itself the finding: marginals can't reach the historical enclaves. |
+| Existing cohort | weighted_member_count | concentration_index | n_pumas_nonzero |
+|-----------------|-----------------------|---------------------|-----------------|
+| divorced_wine_moms | 303,877 | 0.24 | 281 |
+| crumbl_cookie_couple | 539,435 | 0.31 | 281 |
+| bilingual_baddie | 1,023,988 | 0.32 | 281 |
+| crazy_person | 119,215 | 0.37 | 281 |
+| married_gays | 206,242 | 0.37 | 281 |
+| moneybags | 49,607 | 0.49 | 267 |
+| queer_leftist | 169,561 | 0.64 | 272 |
+| hill_people | 147,013 | 0.68 | 274 |
 
-Numbers are illustrative anchors drawn from the most recent batch run;
-the backend should regenerate this table from the latest results when
-the LLM's system prompt is composed. The table is not a normative grid
-but a positioned reading of where the existing library sits.
+These are the December 2026 values from the `stats` of each file in
+`web/public/data/cohorts/`. The table is not a normative grid but a
+reading of where the existing library sits. Small cohorts score higher
+partly because few surveyed members spread unevenly by chance.
 
 ### 4.3 What the LLM does with these references
 
@@ -390,24 +355,15 @@ stats in plain language, then *compare* that description to the user's
 stated expectation. Some illustrative readings, expressed in natural
 language rather than threshold rules:
 
-- "The new cohort's concentration_index is similar to bilingual_baddie
-  and queer_leftist; it sits in the demographically-anchored range the
-  existing library demonstrates."
-- "loocv_r² is lower than every existing cohort except married_gays;
-  the marginals you picked don't predict this cohort's geography
-  strongly. If you said historically clustered, this is the
-  married-gays pattern (low R² is the finding). If you said
-  demographically anchored, you might try different marginals."
-- "Moran's I residual is significant and positive; there's a
-  geographic pattern the marginals aren't catching, similar to
-  hill_people and bilingual_baddie. If you have a region in mind for
-  this cohort, naming it could improve the fit."
+- "This cohort is about as concentrated as hill_people and
+  queer_leftist, the two most clustered in the library."
+- "This cohort is spread about as evenly as crumbl_cookie_couple. If you
+  pictured it clustered in a few places, the traits may be too common."
 
 The chatbot prose never asserts that a cohort *is* a member of a named
 pattern. It describes where the stats sit relative to existing anchors
 and asks the user whether the result matches their picture. This
-preserves the paper's commitment to the user's positioned imagination
-as the verification criterion. It also leaves room for the chatbot to
+keeps the user's own picture as the test of whether the cohort is right. It also leaves room for the chatbot to
 recognize when a cohort sits outside the currently-named patterns:
 that recognition is data the next library revision can act on.
 
@@ -480,8 +436,6 @@ The backend rejects requests where:
 - Any `op` is not in the operators list (HTTP 422).
 - Any `value` has the wrong shape for its `op` (HTTP 422).
 - `threshold` is outside (0, 1] (HTTP 422).
-- `tract_marginals` is empty or has more than 8 entries (HTTP 422; 8
-  is a hard upper bound to prevent multicollinearity catastrophes).
 
 ---
 
@@ -489,14 +443,11 @@ The backend rejects requests where:
 
 This section gives the formulas for the two stats that are not standard
 out-of-the-box statistical quantities. Everything else in the `stats`
-object follows its referenced literature (Fay and Herriot 1979 for the
-EBLUP, Moran 1950 for Moran's I, Hoerl and Kennard 1970 for ridge,
-Wolter 2007 for SDR variance).
+object is a weighted sum or a count.
 
 ### 6.1 concentration_index (Gini coefficient)
 
-Computed on the EBLUP PUMA estimates after Fay-Herriot shrinkage but
-before raking to tracts. Formula (Gini 1912; standard expression):
+Computed on the survey-weighted member count of each PUMA. Formula (Gini 1912; standard expression):
 
 ```
 Sort PUMA estimates x_1, ..., x_n in ascending order.
@@ -549,9 +500,8 @@ If no diagnostic raises a concern, the chatbot acknowledges and waits.
 > on the map. Want to tighten anything?
 
 The chatbot does not narrate technical stats unless asked. This is the
-common case for cohorts that produce a reasonable population count, a
-fit in the same ballpark as existing library cohorts, and no surprising
-spatial pattern in residuals.
+common case for cohorts that produce a reasonable population count and
+a spread in the same ballpark as existing library cohorts.
 
 ### 7.2 Size-driven prompts
 
@@ -566,51 +516,22 @@ Reference points for "comfortable middle":
 - Above 12,000,000: most of California's adult population; almost
   certainly needs a gate.
 
-Calibration anchor: existing cohorts range from approximately 120,000
-(crazy_person) to 1,000,000 (bilingual_baddie). The library's "small"
-is around the high tens of thousands; the library's "large" is around
-the high hundreds of thousands.
+Calibration anchor: existing cohorts range from approximately 50,000
+(moneybags) to 1,000,000 (bilingual_baddie).
 
 Example phrasing:
 
 > Only about 31,000 people match. Want to loosen something, or is this
 > meant to be a small group?
 
-### 7.3 Fit-driven prompts
-
-When `loocv_r_squared` is materially lower than the calibration
-references for the user's stated pattern, OR when `morans_i_p_value`
-is significant with high `morans_i_residual` (meaning unexplained
-spatial structure), the chatbot proposes a change.
-
-The phrasing differs based on the user's stated expectation:
-
-- If the user said *demographically anchored* and the stats look like
-  the married_gays row (low R², high Moran's I), the prompt should
-  surface the possibility that the user's intent is actually
-  historically clustered, framed as a question.
-- If the user said *historically clustered* and the stats look like
-  hill_people (high R², high Moran's I), affirm that the stats match
-  the pattern.
-- If the user said *broadly distributed* and the stats look like
-  crumbl_cookie_couple (low concentration, high R² for population),
-  affirm.
-
-Example phrasing for low fit:
-
-> The geography looks noisy. For comparison, the existing library
-> cohorts run loocv_r² between 0.20 and 0.86. Yours is at 0.25. Want
-> to anchor on a different census signal: income, language at home,
-> housing type, occupation?
-
-### 7.4 Concentration-driven prompts (the calibration loop)
+### 7.3 Concentration-driven prompts (the calibration loop)
 
 When the cohort's `concentration_index` sits clearly outside the range
 the user's stated expectation predicts, surface the mismatch as a
 calibrative question, never as a correction.
 
 Reference: existing cohorts' `concentration_index` ranges from
-approximately 0.32 (crumbl_cookie_couple) to 0.55 (hill_people).
+approximately 0.24 (divorced_wine_moms) to 0.68 (hill_people).
 "Pretty broadly spread" reads as < 0.35 in this library; "pretty tightly
 clustered" as > 0.55.
 
@@ -669,8 +590,6 @@ Error codes:
 | 422 | `no_vector` | The `vector` array is empty. |
 | 422 | `no_required_gate` | No entries have `required: true`. |
 | 422 | `bad_threshold` | Threshold is outside (0, 1]. |
-| 422 | `bad_marginal_count` | Fewer than 1 or more than 8 tract marginals. |
-| 422 | `unknown_marginal` | A tract marginal code does not exist in ACS. |
 
 The `message` field is human-readable and may be surfaced by the LLM
 to the user. The `code` field is machine-readable for client-side
@@ -682,8 +601,7 @@ Returned after partial pipeline execution.
 
 | HTTP | Code | Trigger | Cacheable? |
 |------|------|---------|------------|
-| 502 | `marginal_fetch_failed` | Census API failed or timed out. | No |
-| 500 | `pipeline_failure` | Unhandled exception during scoring or model fit. | No |
+| 500 | `pipeline_failure` | Unhandled exception during scoring. | No |
 | 504 | `pipeline_timeout` | Pipeline exceeded 90 seconds wall-clock. | No |
 
 ### 8.3 Special case: zero members
@@ -703,7 +621,7 @@ an empty cohort has nothing to distribute).
 
 ### 9.1 Cache layers
 
-Three caches sit on the backend:
+Three things are kept on the backend:
 
 1. **Cohort result cache** (disk). Key: content hash of cohort
    definition. Value: a single `response_<hash>.json` file holding the
@@ -711,11 +629,9 @@ Three caches sit on the backend:
    backend reads the file and returns its contents verbatim. No
    pipeline work.
 
-2. **Marginal cache** (in-process dict, optionally backed by Redis or
-   sqlite). Key: ACS variable code (e.g., `B19001_017E`). Value:
-   per-tract estimates and MOEs. Marginals are reused across cohorts,
-   so this cache is high-hit-rate. TTL: refresh on each ACS vintage
-   release.
+2. **Household shares** (in process). Each surveyed household's share in
+   every tract of its PUMA. Worked out once at startup and used for every
+   cohort. The published tables behind them are cached on disk.
 
 3. **PUMS parquet** (in-process pandas DataFrame). Loaded once at
    service startup. Never evicted while the process is alive.
@@ -736,10 +652,6 @@ invalidate. If the pipeline code changes (new methodology, bug fix),
 the operator runs a manual invalidation script that clears all cached
 files and forces recomputation on next request. This is rare.
 
-The marginal cache invalidates on ACS vintage release. The backend
-tracks the loaded vintage and refuses requests if the configured
-vintage differs from the cached marginals.
-
 ### 9.4 Disk usage
 
 Each `response_<hash>.json` file is approximately 50-200 KB for a
@@ -756,7 +668,6 @@ No practical concern.
 {
   "name": "Adults",
   "vibe": "you are an adult",
-  "tract_marginals": ["B01001_001E"],
   "vector": [
     { "field": "AGEP", "op": "gte", "value": 18, "weight": 1, "required": true }
   ]
@@ -772,7 +683,6 @@ fires the over-12-million size signal and asks the user to add a gate.
 {
   "name": "Bus driver",
   "vibe": "drives the bus. takes the bus home.",
-  "tract_marginals": ["B08301_010E", "B25024_005E"],
   "vector": [
     { "field": "AGEP", "op": "range", "value": [22, 65], "weight": 1.5, "required": true },
     { "field": "OCCP", "op": "occupation_soc_major", "value": [53], "weight": 3, "required": true },
@@ -786,8 +696,7 @@ fires the over-12-million size signal and asks the user to add a gate.
 ```
 
 The LLM would compare the resulting stats against the calibration
-references; this cohort likely lands near bilingual_baddie's profile
-(demographically anchored on occupation).
+references.
 
 ### 10.3 Validation failure
 
@@ -796,7 +705,6 @@ Request:
 {
   "name": "Bad cohort",
   "vibe": "...",
-  "tract_marginals": ["B01001_001E"],
   "vector": [
     { "field": "AGPE", "op": "gte", "value": 18, "weight": 1, "required": true }
   ]
@@ -841,19 +749,15 @@ Deferred until the schema is in use.
    hash). Should there be a notion of "this cohort is a revision of
    that one" for the gallery? Probably yes, via a separate `parent_id`
    field that does not affect the hash.
-3. **User-supplied marginals.** The chatbot proposes tract marginals
-   from a curated set; should the user be able to specify arbitrary
-   ACS table codes? Probably yes, but with a soft warning when
-   reliability is poor.
-4. **Sharing.** A cohort's full response is keyed by hash and could be
+3. **Sharing.** A cohort's full response is keyed by hash and could be
    exposed at `GET /score/<hash>` for shareable links. Is the underlying
    cohort definition also publicly readable via the
    gallery? Almost certainly yes for an artistic tool, but worth
    confirming.
-5. **Multi-cohort comparison.** Should `POST /score` support a batch
+4. **Multi-cohort comparison.** Should `POST /score` support a batch
    mode for the chatbot to compute several variations at once during
    iteration? Possible v2 feature.
-6. **Calibration table refresh.** Section 4.2's table is a snapshot.
+5. **Calibration table refresh.** Section 4.2's table is a snapshot.
    How and when does it regenerate when the library or pipeline
    changes? Probably emit it as a build artifact alongside
    `tract_scores.json` on every full batch run.
@@ -864,30 +768,7 @@ Deferred until the schema is in use.
 
 - Census Bureau. *Understanding and Using American Community Survey
   Data: What All Data Users Need to Know*. U.S. Census Bureau, 2020.
-- Cliff, A. D., and Ord, J. K. *Spatial Processes: Models &
-  Applications*. Pion, 1981.
-- Fay, R. E., and Herriot, R. A. "Estimates of Income for Small
-  Places: An Application of James-Stein Procedures to Census Data."
-  *Journal of the American Statistical Association*, 74(366):269–277,
-  1979.
 - Gini, C. *Variabilità e mutabilità*. Bologna: C. Cuppini, 1912.
-- Hastie, T., Tibshirani, R., and Friedman, J. *The Elements of
-  Statistical Learning*. 2nd ed. Springer, 2009.
-- Hoerl, A. E., and Kennard, R. W. "Ridge Regression: Biased Estimation
-  for Nonorthogonal Problems." *Technometrics*, 12(1):55–67, 1970.
-- Moran, P. A. P. "Notes on Continuous Stochastic Phenomena."
-  *Biometrika*, 37(1–2):17–23, 1950.
-- Rao, J. N. K., and Molina, I. *Small Area Estimation*. 2nd ed. Wiley,
-  2015.
-- Spielman, S. E., and Singleton, A. "Studying Neighborhoods Using
-  Uncertain Data from the American Community Survey: A Contextual
-  Approach." *Annals of the Association of American Geographers*,
-  105(5):1003–1025, 2015.
-- Wolter, K. M. *Introduction to Variance Estimation*. 2nd ed.
-  Springer, 2007.
-
-Paper-internal cross-reference: this spec aligns with the
-*Where Real Californians Live* report, particularly Section 9
-("Findings") on the patterns taxonomy and Section 7
-("Geographic Distribution: Fay–Herriot Small-Area Estimation") on the
-statistical pipeline that produces the stats returned by this API.
+- Nagle, N. N., Buttenfield, B. P., Leyk, S., and Spielman, S.
+  "Dasymetric Modeling and Uncertainty." *Annals of the Association of
+  American Geographers*, 104(1):80–95, 2014.

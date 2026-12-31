@@ -185,7 +185,7 @@ class TestComputeGini(unittest.TestCase):
         self.assertEqual(compute_gini([10, None, 10, None]), 0.0)
 
     def test_negative_values_skipped(self):
-        # Defensive: negative EBLUPs would be a bug upstream, but if they
+        # Defensive: negative counts would be a bug upstream, but if they
         # appear we don't want them poisoning the Gini.
         self.assertEqual(compute_gini([-5, 10, 10, 10]), 0.0)
 

@@ -21,16 +21,20 @@ PRIOR = np.array([40.0, 10.0, 20.0, 30.0])
 COUNTS = np.array([30.0, 70.0, 50.0, 50.0])  # own, rent, children, no children
 
 
+def rake(prior, counts):
+    """Deming & Stephan (1940), which needs none of our solver."""
+    table = prior.reshape(2, 2).copy()
+    for _ in range(200):
+        table *= (counts[:2] / table.sum(axis=1))[:, None]
+        table *= counts[2:] / table.sum(axis=0)
+    return table.ravel()
+
+
 class TestFitTract(unittest.TestCase):
     def test_exact_counts_give_the_same_answer_as_raking(self):
-        """Without sampling error the method reduces to raking (Deming & Stephan
-        1940), which takes four lines and none of our solver."""
-        table = PRIOR.reshape(2, 2).copy()
-        for _ in range(200):
-            table *= (COUNTS[:2] / table.sum(axis=1))[:, None]
-            table *= COUNTS[2:] / table.sum(axis=0)
+        """Without sampling error the method reduces to raking."""
         fitted = fit_tract(MEMBERS, PRIOR, COUNTS, np.full(4, 1e-6), 1.0)
-        np.testing.assert_allclose(fitted, table.ravel(), atol=0.1)
+        np.testing.assert_allclose(fitted, rake(PRIOR, COUNTS), atol=0.1)
 
     def test_uncertain_counts_minimize_the_published_formula(self):
         """Nagle et al. (2014), eq. 3, given to a general-purpose optimizer."""
@@ -45,6 +49,20 @@ class TestFitTract(unittest.TestCase):
         best = minimize(formula, PRIOR, bounds=[(1e-6, None)] * 4, tol=1e-14).x
         fitted = fit_tract(MEMBERS, PRIOR, COUNTS, variances, sampling_rate)
         np.testing.assert_allclose(fitted, best, atol=0.1)
+
+
+class TestFitPuma(unittest.TestCase):
+    def test_a_tract_we_know_nothing_about_keeps_the_survey_mix(self):
+        """Tract a has 300 people and exact counts, so it is raked. Tract b has
+        100 and counts too uncertain to use, so it keeps the survey's weights
+        scaled to a quarter of the PUMA."""
+        variances = np.array([[1e-6] * 4, [1e12] * 4])
+        counts = np.array([3 * COUNTS, COUNTS])
+        shares = fit_puma(
+            MEMBERS, 4 * PRIOR, np.array([300.0, 100.0]), counts, variances
+        )
+        a, b = 3 * rake(PRIOR, COUNTS), PRIOR
+        np.testing.assert_allclose(shares, [a / (a + b), b / (a + b)], atol=0.001)
 
 
 class TestAllocate(unittest.TestCase):
