@@ -1,6 +1,6 @@
 # Where Real Californians Live
 
-An interactive web map of California subcultures, modeled from American Community Survey (ACS) data via configurable proxy vectors. Each subculture is a curated cultural archetype defined as a weighted combination of census variables. The map renders the geographic concentration of each subculture as dots inside California census tracts.
+An interactive web map of California subcultures, modeled from American Community Survey (ACS) data via editable definitions. Each subculture is a curated cultural archetype defined as a weighted combination of census variables. The map renders the geographic concentration of each subculture as dots inside California census tracts.
 
 The project has two layers: an editorial layer (the subculture definitions, which are subjective and arguable) and an analytical layer (how those definitions are scored against census data, which is reproducible). The editorial layer is open in `web/lib/library.json`; the analytical layer is documented in [METHODOLOGY.md](./METHODOLOGY.md).
 
@@ -47,7 +47,15 @@ Then open http://localhost:3000.
 
 ## Editing subcultures
 
-Open `web/lib/library.json` and edit any vector. Every condition has a field, an operator and a value. `required: true` means only people who meet it are eligible; any other condition has a weight, and people need enough points to belong. Reload the page; the frontend POSTs each cohort to the scoring service and renders the response. Re-scoring an unchanged cohort is instant (content-hash cached server-side).
+Each cohort in `web/lib/library.json` has two lists. People must meet every condition under `required` to be eligible. Each trait under `optional` is a question about one census field whose answers earn points, and people belong if they earn at least `threshold` of the points available. [METHODOLOGY.md](./METHODOLOGY.md) explains this with an example.
+
+After editing, rebuild the map files from `data-pipeline/` and reload the page:
+
+```sh
+python scripts/generate_cohort_files.py
+```
+
+The site reads those files. It asks the scoring service only for a cohort that has no file yet.
 
 `data-pipeline/pums_fields.yaml` is the catalog of every census variable the pipeline loads, with inline comments describing each. `docs/fields.md` is a longer-form reference.
 

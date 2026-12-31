@@ -4,7 +4,7 @@ Data contract between the frontend chatbot/map and the FastAPI backend that
 scores user-defined cohorts against the existing Python pipeline.
 
 This document is the working spec. It describes the request and response
-schemas, the cohort vector grammar, the raw statistical quantities returned
+schemas, how a cohort is defined, the raw statistical quantities returned
 in the response, calibration references from the existing cohort library,
 the diagnostic-to-prompt heuristics the chatbot uses to drive iteration,
 error states, and caching mechanics. Examples are included throughout.
@@ -61,7 +61,7 @@ requests hit cache and return in under 200 ms.
 
 ### 1.3 What lives where
 
-- **Frontend**: composes the request from the LLM's draft YAML, POSTs to
+- **Frontend**: composes the request from the LLM's draft definition, POSTs to
   the backend, receives the response, fetches the JSON file, merges the
   scores into existing state, and adds the cohort to `selectedIds` so
   the map renders it.
@@ -69,7 +69,7 @@ requests hit cache and return in under 200 ms.
   hash, runs the pipeline for this one cohort, writes `response_<hash>.json` (the full response, including
   inline tract_scores) to disk, returns the response.
 - **LLM (Anthropic API, called from backend)**: handles the conversation
-  with the user. Drafts the cohort YAML. Asks the user early on which
+  with the user. Drafts the cohort definition. Asks the user early on which
   cohort pattern (section 4) they imagine the group to exhibit, drawn
   from the currently-named set; the user's answer lives in conversation
   context. Receives the raw stats from `POST /score`, compares them
@@ -95,23 +95,19 @@ Content-Type: application/json
   "name": "Crocs people",
   "vibe": "comfortable shoes, don't @ me",
   "threshold": 0.5,
-  "vector": [
-    {
-      "field": "AGEP",
-      "op": "range",
-      "value": [25, 65],
-      "weight": 1.5,
-      "required": true
-    },
-    {
-      "field": "TEN",
-      "op": "in",
-      "value": [1, 2],
-      "weight": 1,
-      "required": false
-    }
+  "required": [
+    { "field": "AGEP", "op": "range", "value": [25, 65] }
   ],
-  "proxy_gap": "Crocs ownership is not a census variable. The cohort relies on adult age range and owner-occupied housing as weak structural proxies; the result will be intentionally broad."
+  "optional": [
+    { "field": "TEN", "answers": [
+      { "op": "in", "value": [1, 2], "weight": 2 },
+      { "op": "eq", "value": 3, "weight": 0.5 }
+    ] },
+    { "field": "JWTRNS", "answers": [
+      { "op": "eq", "value": 11, "weight": 1 }
+    ] }
+  ],
+  "proxy_gap": "Crocs ownership is not a census variable. The cohort relies on adult age range, owner-occupied housing and working from home as weak structural proxies; the result will be intentionally broad."
 }
 ```
 
@@ -122,39 +118,45 @@ Content-Type: application/json
 | `name` | string | yes | Display name. Not used in scoring. |
 | `vibe` | string | yes | The editorial flavor line. Not used in scoring. Presentation only. |
 | `threshold` | float | no | Membership threshold τ in (0, 1]. Defaults to 0.5. |
-| `vector` | array of vector entries | yes | The weighted condition list. At least one entry must have `required: true`. |
+| `required` | array of conditions | yes | Who is eligible. At least one condition. |
+| `optional` | array of traits | no | What earns points. With none, everyone eligible is a member. |
 | `proxy_gap` | string | no | Documentation of what the data can and cannot capture. Stored, not used in scoring. |
 
 A cohort does not say where its members live. The service works that out for
 every household at once (METHODOLOGY.md, "Placing people in tracts"). Unknown
-keys, including the `tract_marginals` older clients send, are ignored.
+keys are ignored. A definition in the older single-list shape (`vector`) is
+refused, because `required` is missing.
 
 Note the deliberate absence of any `cohort_type` field. The user's
 self-classification of cohort behavior lives in the chat conversation;
 the pipeline runs the same way regardless of the user's stated
 expectation. See section 4.
 
-### 2.4 Vector entry schema
+### 2.4 Conditions and traits
 
-Each entry in `vector` must have:
+A **condition**, in `required`, is something a person must match:
 
 ```json
-{
-  "field": "AGEP",
-  "op": "range",
-  "value": [25, 65],
-  "weight": 1.5,
-  "required": false
-}
+{ "field": "AGEP", "op": "range", "value": [25, 65] }
 ```
 
-| Field | Type | Notes |
+A **trait**, in `optional`, is a question about one field. Its `answers` each
+earn points:
+
+```json
+{ "field": "TEN", "answers": [
+  { "op": "in", "value": [1, 2], "weight": 2 },
+  { "op": "eq", "value": 3, "weight": 0.5 }
+] }
+```
+
+| Key | Type | Notes |
 |-------|------|-------|
-| `field` | string | PUMS field name. Must be in the known fields list (see section 5). |
+| `field` | string | PUMS field name. Must be in the known fields list (see section 5). Among the traits in `optional`, each field can appear only once. |
 | `op` | enum | One of `eq`, `in`, `range`, `gte`, `lte`, `occupation_soc_major`, `industry_naics`. See section 5.2. |
 | `value` | varies | Shape depends on `op`. See section 5.2. |
-| `weight` | float | Positive, conventionally 0.5 to 5. Higher values are more strongly defining. Defaults to 1. Ignored when `required` is true. |
-| `required` | bool | Optional, defaults to false. If true, this is a hard gate; records failing it are not cohort members regardless of soft score. |
+| `answers` | array | At least one answer. A person who matches several earns only the highest weight. |
+| `weight` | float | The points an answer earns. Positive, conventionally 0.5 to 5. Conditions in `required` have none. |
 
 ### 2.5 Hash inputs
 
@@ -164,7 +166,8 @@ of a canonical JSON serialization of:
 ```
 {
   "threshold": <float>,
-  "vector": <vector array, normalized order and key set>
+  "required": <conditions, normalized>,
+  "optional": <traits, normalized>
 }
 ```
 
@@ -176,10 +179,12 @@ this metadata is descriptive only.
 
 Normalization rules for hashing:
 
-- `vector` entries are sorted by `(field, op)` then by stringified `value`.
-- Within each entry, keys are emitted in alphabetical order.
-- `required: false` is treated as absent (default) for normalization.
-- `weight` is rounded to two decimal places, and left out for required entries.
+- The order of conditions, of traits, and of the answers within a trait does
+  not matter.
+- For `in`, `occupation_soc_major` and `industry_naics`, the values are sorted
+  and duplicates dropped. For `range`, order matters.
+- `weight` is rounded to two decimal places, and `threshold` to four.
+- A missing `threshold` counts as 0.5, and a missing `optional` as empty.
 
 This ensures cosmetic differences in request shape do not produce
 different cache keys.
@@ -201,6 +206,7 @@ different cache keys.
   "stats": {
     "weighted_member_count": 287400,
     "weighted_gate_pass": 312000,
+    "weighted_soft_total": 224600,
     "mean_fit_per_member": 0.74,
     "concentration_index": 0.42,
     "n_pumas_nonzero": 268,
@@ -236,9 +242,10 @@ descriptions of shape).
 
 | Field | Type | Definition | Reference |
 |-------|------|------------|-----------|
-| `weighted_member_count` | int | PWGTP-weighted count of PUMS records passing all hard gates and clearing threshold. The population estimate. | Survey-weighted total. |
-| `weighted_gate_pass` | int | PWGTP-weighted count of records passing all hard gates (before threshold check). | Same. |
-| `mean_fit_per_member` | float in [0, 1] | Average soft-score among cohort members, normalized by the cohort vector's maximum possible weight. | Project-defined diagnostic, METHODOLOGY.md, "Secondary diagnostics". |
+| `weighted_member_count` | int | PWGTP-weighted count of PUMS records that meet every required condition and reach the threshold. The population estimate. | Survey-weighted total. |
+| `weighted_gate_pass` | int | PWGTP-weighted count of records that meet every required condition, whether or not they reach the threshold. | Same. |
+| `weighted_soft_total` | int | The eligible records' fit scores added up, PWGTP-weighted. | METHODOLOGY.md, "Other figures". |
+| `mean_fit_per_member` | float in [0, 1] | Average fit score of members: the points they earn as a share of the most the traits can give. | Project-defined diagnostic, METHODOLOGY.md, "Other figures". |
 | `concentration_index` | float in [0, 1] | Gini coefficient of the PUMA member counts. 0 = perfectly uniform across PUMAs, 1 = all weight in one PUMA. | Gini 1912; standard inequality measure. See section 6.1 for formula. |
 | `n_pumas_nonzero` | int | Count of PUMAs with at least one member. 281 total in CA. | |
 | `n_pumas_total` | int | 281 for CA. Included for reference. | |
@@ -335,10 +342,10 @@ changes; values are not constants of the universe.
 | Existing cohort | weighted_member_count | concentration_index | n_pumas_nonzero |
 |-----------------|-----------------------|---------------------|-----------------|
 | divorced_wine_moms | 303,877 | 0.24 | 281 |
-| crumbl_cookie_couple | 539,435 | 0.31 | 281 |
-| bilingual_baddie | 1,023,988 | 0.32 | 281 |
+| crumbl_cookie_couple | 463,489 | 0.30 | 281 |
+| bilingual_baddie | 513,452 | 0.35 | 281 |
 | crazy_person | 119,215 | 0.37 | 281 |
-| married_gays | 206,242 | 0.37 | 281 |
+| married_gays | 196,310 | 0.38 | 281 |
 | moneybags | 49,607 | 0.49 | 267 |
 | queer_leftist | 169,561 | 0.64 | 272 |
 | hill_people | 147,013 | 0.68 | 274 |
@@ -369,11 +376,11 @@ that recognition is data the next library revision can act on.
 
 ---
 
-## 5. Vector Grammar
+## 5. Fields, Operators and Scoring
 
 ### 5.1 Known fields
 
-The `field` value in a vector entry must be one of the loaded PUMS
+A `field` must be one of the loaded PUMS
 variables. The current set is documented in `docs/fields.md`. Backend
 validation rejects unknown fields with a 422 error (see section 8).
 
@@ -389,8 +396,7 @@ Key field categories:
   FS, PARTNER, MULTG, HUPAOC, HHLDRRAC1P.
 
 Household-level fields are inherited onto person records via SERIALNO
-join during PUMS load, so they are usable on any vector entry
-regardless of the cohort's focal record type.
+join during PUMS load, so they can be used in any condition or trait.
 
 ### 5.2 Operators
 
@@ -406,36 +412,36 @@ regardless of the cohort's focal record type.
 
 For `range`, the values are inclusive on both ends. For `gte` and
 `lte`, inclusive. Records with missing or NA values for the named
-field do not satisfy any condition; soft conditions return 0 for them,
-required gates exclude them.
+field match nothing: a required condition excludes them, and an optional trait
+earns them no points.
 
-### 5.3 Hard gates vs soft signals
+### 5.3 Required and optional
 
-Conditions with `required: true` are hard gates: records failing them
-are not cohort members. This is the structural filter. They earn no points.
+A record is **eligible** if it meets every condition in `required`. These earn
+no points.
 
-Conditions with `required: false` (or absent) are soft signals: records
-that satisfy them get the condition's weight added to their soft
-score. Records' weighted soft scores are normalized by the sum of soft
-weights, producing a value in [0, 1]. Records whose normalized soft
-score is below `threshold` are excluded. With no soft signals, every record
-that passes the gates is a member.
+For each trait in `optional`, an eligible record earns the highest weight among
+the answers it matches, or nothing. Its **fit score** is the points earned
+divided by the sum of each trait's highest weight, so it lies in [0, 1].
 
-A record is a member if and only if it passes all hard gates and
-clears the threshold.
+A record is a **member** if it is eligible and its fit score is at or above
+`threshold`. If `optional` is empty, every eligible record is a member. The
+sources for this rule are in METHODOLOGY.md, "Scoring".
 
 ### 5.4 Validation rules
 
 The backend rejects requests where:
 
-- `vector` is empty (HTTP 422).
-- No entries have `required: true`. A cohort with no hard gates would
-  admit nearly everyone weighted by soft fit; the project convention
-  is that every cohort has at least one identity gate (HTTP 422, code
-  `no_required_gate`).
+- `required` is missing or empty (HTTP 422, code `no_required_gate`). Without a
+  required condition nearly everyone would be eligible.
+- A field appears in more than one trait in `optional` (HTTP 422, code
+  `repeated_field`). Its points would count twice, though a person gives one
+  answer. Put the answers in one trait instead.
+- A trait has no `answers`, or an answer has no positive `weight` (HTTP 422).
 - Any `field` is not in the known fields list (HTTP 422).
 - Any `op` is not in the operators list (HTTP 422).
-- Any `value` has the wrong shape for its `op` (HTTP 422).
+- The `value` for `occupation_soc_major` or `industry_naics` is not a list of
+  supported groups (HTTP 422). Other operators' values are not checked.
 - `threshold` is outside (0, 1] (HTTP 422).
 
 ---
@@ -473,9 +479,8 @@ interpretability.
 mean_fit_per_member = Σ (fit × member × PWGTP) / Σ (member × PWGTP)
 ```
 
-The fraction of the cohort vector's soft weight that the average member
-satisfies. Closer to 1
-means members fit the vector tightly; closer to `threshold` means
+The average member's fit score. Closer to 1 means members match nearly every
+trait; closer to `threshold` means
 members barely qualify.
 
 ---
@@ -573,8 +578,8 @@ Returned synchronously before any pipeline work. Body shape:
 {
   "error": "validation_error",
   "code": "unknown_field",
-  "message": "Field 'AGPE' is not in the known PUMS fields list. Did you mean 'AGEP'?",
-  "field_path": "vector[2].field"
+  "message": "Field 'AGPE' is not in the known PUMS fields list.",
+  "field_path": "required[2].field"
 }
 ```
 
@@ -582,12 +587,13 @@ Error codes:
 
 | HTTP | Code | Trigger |
 |------|------|---------|
-| 422 | `unknown_field` | A vector entry references a field not in known fields. |
-| 422 | `unknown_op` | A vector entry uses an unsupported operator. |
-| 422 | `bad_value_shape` | The `value` does not match the shape required by `op`. |
-| 422 | `no_vector` | The `vector` array is empty. |
-| 422 | `no_required_gate` | No entries have `required: true`. |
+| 422 | `unknown_field` | A condition or trait names a field not in known fields. |
+| 422 | `unknown_op` | A condition or answer uses an unsupported operator. |
+| 422 | `bad_value_shape` | The `value` is not a list of occupation or industry groups the operator supports. |
+| 422 | `no_required_gate` | `required` is missing or empty. |
+| 422 | `repeated_field` | A field appears in more than one trait in `optional`. |
 | 422 | `bad_threshold` | Threshold is outside (0, 1]. |
+| 422 | `validation_error` | Anything else, such as a missing `weight`. |
 
 The `message` field is human-readable and may be surfaced by the LLM
 to the user. The `code` field is machine-readable for client-side
@@ -666,8 +672,8 @@ No practical concern.
 {
   "name": "Adults",
   "vibe": "you are an adult",
-  "vector": [
-    { "field": "AGEP", "op": "gte", "value": 18, "weight": 1, "required": true }
+  "required": [
+    { "field": "AGEP", "op": "gte", "value": 18 }
   ]
 }
 ```
@@ -681,15 +687,22 @@ fires the over-12-million size signal and asks the user to add a gate.
 {
   "name": "Bus driver",
   "vibe": "drives the bus. takes the bus home.",
-  "vector": [
-    { "field": "AGEP", "op": "range", "value": [22, 65], "weight": 1.5, "required": true },
-    { "field": "OCCP", "op": "occupation_soc_major", "value": [53], "weight": 3, "required": true },
-    { "field": "WKHP", "op": "gte", "value": 30, "weight": 1, "required": true },
-    { "field": "TEN", "op": "eq", "value": 3, "weight": 1.5 },
-    { "field": "VEH", "op": "lte", "value": 1, "weight": 1 },
-    { "field": "JWTRNS", "op": "in", "value": [2, 3, 4, 5, 6], "weight": 0.5 }
+  "required": [
+    { "field": "AGEP", "op": "range", "value": [22, 65] },
+    { "field": "OCCP", "op": "occupation_soc_major", "value": [53] },
+    { "field": "WKHP", "op": "gte", "value": 30 }
   ],
-  "proxy_gap": "Occupation gate captures transportation-and-material-moving SOC. Soft signals for being a transit user when off-duty: rents, no car, takes transit to work."
+  "optional": [
+    { "field": "TEN", "answers": [{ "op": "eq", "value": 3, "weight": 1.5 }] },
+    { "field": "VEH", "answers": [
+      { "op": "eq", "value": 0, "weight": 2 },
+      { "op": "eq", "value": 1, "weight": 1 }
+    ] },
+    { "field": "JWTRNS", "answers": [
+      { "op": "in", "value": [2, 3, 4, 5, 6], "weight": 0.5 }
+    ] }
+  ],
+  "proxy_gap": "The occupation group is all of transportation and material moving, not only bus drivers. Renting, having few cars and taking transit to work stand in for riding the bus off duty."
 }
 ```
 
@@ -703,8 +716,8 @@ Request:
 {
   "name": "Bad cohort",
   "vibe": "...",
-  "vector": [
-    { "field": "AGPE", "op": "gte", "value": 18, "weight": 1, "required": true }
+  "required": [
+    { "field": "AGPE", "op": "gte", "value": 18 }
   ]
 }
 ```
@@ -714,8 +727,8 @@ Response (HTTP 422):
 {
   "error": "validation_error",
   "code": "unknown_field",
-  "message": "Field 'AGPE' is not in the known PUMS fields list. Did you mean 'AGEP'?",
-  "field_path": "vector[0].field"
+  "message": "Field 'AGPE' is not in the known PUMS fields list.",
+  "field_path": "required[0].field"
 }
 ```
 

@@ -37,8 +37,8 @@ ROOT = Path(__file__).parent
 CACHE = ROOT / "cache"
 # Cohort library lives in the web app's lib/ directory. This is a
 # deliberate monorepo choice: the frontend ships the canonical list of
-# cohorts (id, name, vibe, color, threshold, vector, proxy_gap), and the
-# backend's scripts read the same file. There is no separate copy to drift.
+# cohorts (id, name, vibe, color, threshold, required, optional, proxy_gap),
+# and the backend's scripts read the same file. There is no separate copy to drift.
 # The `color` field is presentation-only and ignored by every backend
 # code path; the canonical_cohort_hash function explicitly excludes it.
 CONFIG = ROOT.parent / "web" / "lib" / "library.json"

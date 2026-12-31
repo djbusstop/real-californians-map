@@ -70,7 +70,7 @@ _SET_VALUED_OPS = {"in", "occupation_soc_major", "industry_naics"}
 
 
 def _normalize_value(op: str, value: Any) -> Any:
-    """Normalize a vector entry's `value` for hashing.
+    """Normalize a condition's `value` for hashing.
 
     Order-insensitive ops get their value list sorted and deduplicated;
     everything else passes through unchanged.
@@ -85,49 +85,46 @@ def _normalize_value(op: str, value: Any) -> Any:
 def canonical_cohort_hash(cohort_def: dict) -> str:
     """Content-hash the computational inputs of a cohort definition.
 
-    Hashes threshold + normalized vector. Excludes
-    name, vibe, and proxy_gap (presentation only). Returns the first 12
+    Hashes the threshold, the required conditions and the optional traits.
+    Excludes name, vibe, and proxy_gap (presentation only). Returns the first 12
     hex chars of SHA-256.
 
     Normalization handles cosmetic differences that should NOT produce
     different hashes:
-      - vector entries: sorted by (field, op, value)
-      - vector entry `value` for set-valued ops (in, occupation_soc_major,
-        industry_naics): sorted, deduplicated
-      - `required: false` treated as absent
-      - `weight` left out for required entries, which earn no points
+      - required conditions, optional traits, and the answers within a trait:
+        order does not matter
+      - `value` for set-valued ops (in, occupation_soc_major, industry_naics):
+        sorted, deduplicated
       - `weight` rounded to two decimals
 
     See cohort_api_spec.md §2.5.
     """
-    threshold = round(
-        float(cohort_def.get("threshold", DEFAULT_MEMBERSHIP_THRESHOLD)), 4
-    )
 
-    vector: list[dict[str, Any]] = []
-    for entry in cohort_def.get("vector", []):
-        norm: dict[str, Any] = {
-            "field": entry["field"],
-            "op": entry["op"],
-            "value": _normalize_value(entry["op"], entry["value"]),
+    def test(entry: dict) -> dict[str, Any]:
+        value = _normalize_value(entry["op"], entry["value"])
+        return {"op": entry["op"], "value": value}
+
+    def in_order(entries: list[dict]) -> list[dict]:
+        return sorted(entries, key=lambda e: json.dumps(e, sort_keys=True))
+
+    required = [{"field": c["field"], **test(c)} for c in cohort_def["required"]]
+    optional = [
+        {
+            "field": trait["field"],
+            "answers": in_order(
+                [{**test(a), "weight": round(float(a["weight"]), 2)} for a in trait["answers"]]
+            ),
         }
-        # required:false is equivalent to absent; normalize accordingly so
-        # cosmetic differences in request shape do not change the hash.
-        if entry.get("required"):
-            norm["required"] = True
-        else:
-            norm["weight"] = round(float(entry.get("weight", 1.0)), 2)
-        vector.append(norm)
-    vector.sort(
-        key=lambda e: (
-            e["field"],
-            e["op"],
-            json.dumps(e["value"], sort_keys=True),
-        )
-    )
-
+        for trait in cohort_def.get("optional", [])
+    ]
     canonical = json.dumps(
-        {"threshold": threshold, "vector": vector},
+        {
+            "threshold": round(
+                float(cohort_def.get("threshold", DEFAULT_MEMBERSHIP_THRESHOLD)), 4
+            ),
+            "required": in_order(required),
+            "optional": in_order(optional),
+        },
         sort_keys=True,
     )
     return hashlib.sha256(canonical.encode()).hexdigest()[:12]
@@ -178,7 +175,7 @@ def score_one_cohort(state: ServerState, cohort_def: dict) -> dict:
 
     The hash-as-id ensures structurally identical cohort definitions
     collapse to a single cache entry regardless of cosmetic differences
-    (name, vibe, vector entry order). Display name is reflected back as
+    (name, vibe, the order traits are listed in). Display name is reflected back as
     a convenience for callers that want to surface it without retaining
     the original request.
     """

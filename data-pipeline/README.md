@@ -64,16 +64,24 @@ The parquet validates against the full current `PERSON_VARS + HOUSING_VARS` colu
 `../web/lib/library.json` is the source of truth. Each cohort has:
 
 - `id`, `name`, `vibe` — display metadata
-- `vector` — list of conditions, each with `field`, `op`, `value`, and either `weight` or `required: true`
-- `threshold` — optional override for the per-cohort membership threshold (default 0.5)
+- `required` — conditions a person must meet to be eligible, each with `field`, `op` and `value`
+- `optional` — traits that earn points. Each has a `field` and a list of `answers`, each with `op`, `value` and `weight`. Only a person's best matching answer counts, and a field can appear only once
+- `threshold` — the share of the available points a member must earn (default 0.5)
+- `proxy_gap` — what the census cannot show about this cohort
+
+Use `required` only for what defines the group (e.g. a same-sex spouse for married gays). After changing a cohort:
+
+1. Run `scripts/describe_cohorts.py` to check each code means what you intended.
+2. Run `scripts/check_robustness.py` to see how much the result depends on the threshold and weights.
+3. Run `scripts/generate_cohort_files.py` to rebuild the files the site shows.
 
 No cohort says where its members live. That is worked out for every household at once from the tables in `tract_tables.yaml`; see [METHODOLOGY.md](../METHODOLOGY.md), "Placing people in tracts". To add a table, list its cells and the survey answers that mean the same thing, then run `tests/test_tract_tables.py` and `tests/check_placement.py`.
 
-The frontend POSTs each cohort to the running scoring service. No re-run of `data_prep.py` is needed after editing the library; only `pums_fields.yaml` changes (adding a new field referenced by a cohort) trigger a parquet rebuild on next service start.
+The site reads the files in `web/public/data/cohorts/` and asks the scoring service only for a cohort without one. No re-run of `data_prep.py` is needed after editing the library; only `pums_fields.yaml` changes (adding a new field referenced by a cohort) trigger a parquet rebuild on next service start.
 
 `../docs/fields.md` is the reference for every PUMS variable currently loaded into the DataFrame.
 
-## Operators in vector conditions
+## Operators for conditions and answers
 
 - `eq` — field equals value
 - `in` — field is in `[values]`
@@ -81,18 +89,14 @@ The frontend POSTs each cohort to the running scoring service. No re-run of `dat
 - `gte` / `lte` — field >= / <= value
 - `industry_naics` — field is an INDP code mapping to NAICS sector(s)
 - `occupation_soc_major` — field is an OCCP code mapping to SOC major group(s)
-- `spanish` — language at home is Spanish (LANP code 1200)
-- `percentile_gte` — field is >= the Nth percentile of the column
-
-`required: true` on a condition decides who is eligible and earns no points. Use it for what defines the group (e.g., `SAME_SEX = 1` for married gays). Every other condition earns its weight, and a member must earn at least `threshold` of the total. After changing a cohort, run `scripts/check_robustness.py` to see how much the result depends on the cutoff and weights.
 
 ## Module layout
 
 ```
 data_prep.py            PUMS fetch + parquet build + tract↔PUMA crosswalk
                         + field catalog loader
-scoring.py              Per-record scoring (operators, gates, fit), threshold-
-                        based membership, PUMA totals
+scoring.py              Who is eligible, how well they fit, who is a member,
+                        and PUMA totals
 tract_tables.py         Published tract counts, and the same groups in PUMS
 tract_tables.yaml       Which tables, and what each one counts
 allocation.py           Places surveyed households in tracts
@@ -103,9 +107,12 @@ pums_fields.yaml        PUMS field catalog with inline-comment descriptors
 scripts/
   generate_clipped_tracts.py    Tract GeoJSON for the frontend
   describe_cohorts.py   Each cohort condition beside its official Census label
+  check_robustness.py   How much each cohort depends on its threshold and weights
+  generate_cohort_files.py      The cohort files the site shows
 tests/
   smoke_latency.py      End-to-end /score latency check
   test_inputs.py        Code groups and dollar conversion
+  test_scoring.py       Who counts as a member, and which definitions are refused
   test_service.py       Cohort hashing and the concentration index
   test_tract_tables.py  Survey totals against published totals
   test_allocation.py    The placement solver against known answers
@@ -119,8 +126,8 @@ tests/
 [ TIGER + CB tracts ]  →  [ scripts/generate_clipped_tracts.py → web/public/data/tracts_ca.geojson ]
                                             ↓
                           [ server.py / service.py / scoring.py / allocation.py ]
-                                            ↓ POST /score per cohort
+                                            ↓ one file per cohort, or POST /score
                                   [ Next.js app renders dots ]
 ```
 
-`data_prep.py` is the only place that touches raw PUMS. The FastAPI service is the only place that puts people in tracts. The Next.js app only ever consumes the `/score` response and the clipped tract GeoJSON.
+`data_prep.py` is the only place that touches raw PUMS. The FastAPI service is the only place that puts people in tracts. The Next.js app only reads cohort results, from file or from `/score`, and the clipped tract GeoJSON.

@@ -47,9 +47,14 @@ def main() -> int:
     unknown = 0
     for cohort in json.loads(CONFIG.read_text()):
         print(f"\n{cohort['name']}")
-        for cond in cohort["vector"]:
-            field, op, value = cond["field"], cond["op"], cond["value"]
-            print(f"  {field} {op} {value}{'  (required)' if cond.get('required') else ''}")
+        conditions = [(c["field"], c, "required") for c in cohort["required"]] + [
+            (trait["field"], answer, f"weight {answer['weight']}")
+            for trait in cohort.get("optional", [])
+            for answer in trait["answers"]
+        ]
+        for field, cond, role in conditions:
+            op, value = cond["op"], cond["value"]
+            print(f"  {field} {op} {value}  ({role})")
             if field not in dictionary or op not in {"eq", "in", "gte", "lte"}:
                 continue
             for code in value if isinstance(value, list) else [value]:

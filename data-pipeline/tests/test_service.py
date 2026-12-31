@@ -35,15 +35,7 @@ def _base_cohort() -> dict:
         "name": "test",
         "vibe": "test vibe",
         "threshold": 0.5,
-        "vector": [
-            {
-                "field": "AGEP",
-                "op": "gte",
-                "value": 18,
-                "weight": 1,
-                "required": True,
-            }
-        ],
+        "required": [{"field": "AGEP", "op": "gte", "value": 18}],
     }
 
 
@@ -66,59 +58,64 @@ class TestCanonicalCohortHash(unittest.TestCase):
         b = {**a, "proxy_gap": "this is a documentation field only"}
         self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
 
-    def test_vector_entry_order_does_not_affect_hash(self):
+    def test_required_order_does_not_affect_hash(self):
         a = _base_cohort()
-        a["vector"] = [
-            {"field": "AGEP", "op": "gte", "value": 18, "weight": 1, "required": True},
-            {"field": "SEX", "op": "eq", "value": 1, "weight": 2, "required": True},
+        a["required"] = [
+            {"field": "AGEP", "op": "gte", "value": 18},
+            {"field": "SEX", "op": "eq", "value": 1},
         ]
-        b = {**a, "vector": list(reversed(a["vector"]))}
+        b = {**a, "required": list(reversed(a["required"]))}
         self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
 
     def test_in_value_order_does_not_affect_hash(self):
         """`in` is order-insensitive — [1,2,3] and [3,2,1] mean the same
         thing. _normalize_value sorts these before hashing."""
         a = _base_cohort()
-        a["vector"] = [
-            {"field": "RAC1P", "op": "in", "value": [1, 2, 3], "weight": 1, "required": True}
+        a["required"] = [
+            {"field": "RAC1P", "op": "in", "value": [1, 2, 3]}
         ]
-        b = {**a, "vector": [
-            {"field": "RAC1P", "op": "in", "value": [3, 2, 1], "weight": 1, "required": True}
+        b = {**a, "required": [
+            {"field": "RAC1P", "op": "in", "value": [3, 2, 1]}
         ]}
         self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
 
     def test_in_value_duplicates_collapsed(self):
         a = _base_cohort()
-        a["vector"] = [
-            {"field": "RAC1P", "op": "in", "value": [1, 2], "weight": 1, "required": True}
+        a["required"] = [
+            {"field": "RAC1P", "op": "in", "value": [1, 2]}
         ]
-        b = {**a, "vector": [
-            {"field": "RAC1P", "op": "in", "value": [1, 2, 2, 1], "weight": 1, "required": True}
+        b = {**a, "required": [
+            {"field": "RAC1P", "op": "in", "value": [1, 2, 2, 1]}
         ]}
         self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
 
     def test_range_value_order_is_significant(self):
         """`range` is positional — [25, 65] and [65, 25] are NOT equivalent."""
         a = _base_cohort()
-        a["vector"] = [
-            {"field": "AGEP", "op": "range", "value": [25, 65], "weight": 1, "required": True}
+        a["required"] = [
+            {"field": "AGEP", "op": "range", "value": [25, 65]}
         ]
-        b = {**a, "vector": [
-            {"field": "AGEP", "op": "range", "value": [65, 25], "weight": 1, "required": True}
+        b = {**a, "required": [
+            {"field": "AGEP", "op": "range", "value": [65, 25]}
         ]}
         self.assertNotEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
 
-    def test_required_false_is_equivalent_to_absent(self):
-        a = _base_cohort()
-        # Two non-required (soft) entries: one with required:false, one without.
-        a["vector"].append(
-            {"field": "TEN", "op": "eq", "value": 1, "weight": 0.5, "required": False}
-        )
-        b = {**a, "vector": [
-            a["vector"][0],
-            {"field": "TEN", "op": "eq", "value": 1, "weight": 0.5},
-        ]}
+    def test_order_of_traits_and_answers_does_not_affect_hash(self):
+        own = {"op": "eq", "value": 1, "weight": 0.5}
+        rent = {"op": "eq", "value": 3, "weight": 2}
+        car = {"field": "VEH", "answers": [{"op": "eq", "value": 0, "weight": 1}]}
+        a = {**_base_cohort(), "optional": [{"field": "TEN", "answers": [own, rent]}, car]}
+        b = {**_base_cohort(), "optional": [car, {"field": "TEN", "answers": [rent, own]}]}
         self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
+
+    def test_weight_change_affects_hash(self):
+        a, b = (
+            {**_base_cohort(), "optional": [
+                {"field": "TEN", "answers": [{"op": "eq", "value": 1, "weight": w}]}
+            ]}
+            for w in (1, 2)
+        )
+        self.assertNotEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
 
     def test_threshold_change_affects_hash(self):
         a = _base_cohort()

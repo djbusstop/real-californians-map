@@ -21,13 +21,13 @@ import json
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from data_prep import HOUSING_VARS, PERSON_VARS
@@ -72,29 +72,27 @@ KNOWN_OPS: set[str] = {
 # ---------------------------------------------------------------------------
 
 
-class VectorEntry(BaseModel):
-    """One condition in a cohort vector. See cohort_api_spec.md §2.4."""
+def _known_field(v: str) -> str:
+    # PydanticCustomError sets the error's `type` field to "unknown_field"
+    # so the spec error-code mapping in validation_exception_handler can
+    # read it directly rather than parsing the message string.
+    if v not in KNOWN_FIELDS:
+        raise PydanticCustomError(
+            "unknown_field",
+            "Field '{field}' is not in the known PUMS fields list.",
+            {"field": v},
+        )
+    return v
 
-    field: str
+
+FieldName = Annotated[str, AfterValidator(_known_field)]
+
+
+class _Test(BaseModel):
+    """What a condition or an answer checks."""
+
     op: str
     value: Any
-    # Ignored when `required` is true: those conditions earn no points.
-    weight: float = Field(default=1.0, gt=0)
-    required: bool = False
-
-    @field_validator("field")
-    @classmethod
-    def _validate_field(cls, v: str) -> str:
-        # PydanticCustomError sets the error's `type` field to "unknown_field"
-        # so the spec error-code mapping in validation_exception_handler can
-        # read it directly rather than parsing the message string.
-        if v not in KNOWN_FIELDS:
-            raise PydanticCustomError(
-                "unknown_field",
-                "Field '{field}' is not in the known PUMS fields list.",
-                {"field": v},
-            )
-        return v
 
     @field_validator("op")
     @classmethod
@@ -108,7 +106,7 @@ class VectorEntry(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def _validate_code_groups(self) -> VectorEntry:
+    def _validate_code_groups(self) -> _Test:
         groups = CODE_RANGES.get(self.op)
         if groups is not None and not (
             isinstance(self.value, list) and all(v in list(groups) for v in self.value)
@@ -121,14 +119,48 @@ class VectorEntry(BaseModel):
         return self
 
 
+class Condition(_Test):
+    """Something a person must match to be eligible. See cohort_api_spec.md §2.4."""
+
+    field: FieldName
+
+
+class Answer(_Test):
+    """One answer to an optional trait, and the points it earns."""
+
+    weight: float = Field(gt=0)
+
+
+class Trait(BaseModel):
+    """A question about one field. A person earns their best matching answer."""
+
+    field: FieldName
+    answers: List[Answer] = Field(..., min_length=1)
+
+
 class CohortRequest(BaseModel):
     """POST /score request body. See cohort_api_spec.md §2.2."""
 
     name: str
     vibe: str
     threshold: float = Field(default=0.5, gt=0, le=1)
-    vector: List[VectorEntry] = Field(..., min_length=1)
+    required: List[Condition] = Field(..., min_length=1)
+    optional: List[Trait] = []
     proxy_gap: Optional[str] = None
+
+    @field_validator("optional")
+    @classmethod
+    def _one_trait_per_field(cls, traits: List[Trait]) -> List[Trait]:
+        # Listed twice, a field would count points nobody can earn.
+        fields = [trait.field for trait in traits]
+        for field in fields:
+            if fields.count(field) > 1:
+                raise PydanticCustomError(
+                    "repeated_field",
+                    "Field '{field}' is listed more than once; put its answers together.",
+                    {"field": field},
+                )
+        return traits
 
 
 class CohortStats(BaseModel):
@@ -298,7 +330,7 @@ def score(req: CohortRequest, request: Request) -> CohortResponse:
 # These flow through unchanged because Pydantic preserves the `type` field
 # we set in the validator. Codes for built-in Pydantic errors (length,
 # range, etc.) are mapped in _classify_builtin_error_code below.
-_SPEC_CUSTOM_CODES = {"unknown_field", "unknown_op", "bad_value_shape"}
+_SPEC_CUSTOM_CODES = {"unknown_field", "unknown_op", "bad_value_shape", "repeated_field"}
 
 
 @app.exception_handler(RequestValidationError)
@@ -349,8 +381,8 @@ async def validation_exception_handler(
 
 
 def _format_loc(loc: tuple) -> str | None:
-    """Convert a Pydantic location tuple like (body, vector, 0, field) into
-    the dotted path "vector[0].field" used in the spec error response."""
+    """Convert a Pydantic location tuple like (body, required, 0, field) into
+    the dotted path "required[0].field" used in the spec error response."""
     parts: list[str] = []
     for p in loc:
         if p == "body":
@@ -372,8 +404,8 @@ def _classify_builtin_error_code(err_type: str, field_path: str | None) -> str:
     # Field-path-specific mappings first.
     if field_path == "threshold":
         return "bad_threshold"
-    if field_path == "vector" and err_type in {"too_short", "list_type", "missing"}:
-        return "no_vector"
+    if field_path == "required" and err_type in {"too_short", "list_type", "missing"}:
+        return "no_required_gate"
     # Otherwise fall back to a generic code; the message still tells the
     # caller what went wrong.
     return "validation_error"

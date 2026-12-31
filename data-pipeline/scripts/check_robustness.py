@@ -7,8 +7,8 @@ library cohort this reports, compared with the published definition:
 - same people: of everyone in either version, the share in both
 - moved: the share of the cohort that ends up in a different PUMA
 
-once with the cutoff 0.05 lower and higher, and once with every optional weight
-multiplied by a random number between 0.5 and 1.5, repeated 200 times (the
+once with the cutoff 0.05 lower and higher, and once with the weight of every
+answer multiplied by a random number between 0.5 and 1.5, repeated 200 times (the
 median is shown). The sizes of these nudges are our choice.
 
 Sources
@@ -50,9 +50,9 @@ def main() -> None:
     random = np.random.default_rng(0)
     print(f"\n{'':28s}{'members':>10s}  {'change':16s}{'size':>7s}{'same people':>13s}{'moved':>7s}")
     for cohort in json.loads(CONFIG.read_text()):
-        optional = [c for c in cohort["vector"] if not c.get("required")]
+        optional = cohort.get("optional", [])
         if not optional:
-            print(f"{cohort['name']:28s}{'':12s}no optional conditions, so nothing to vary")
+            print(f"{cohort['name']:28s}{'':12s}no optional traits, so nothing to vary")
             continue
         threshold = cohort.get("threshold", DEFAULT_MEMBERSHIP_THRESHOLD)
         gate, fit = score_subculture(pums, cohort)
@@ -60,8 +60,13 @@ def main() -> None:
         fit = fit[gate].to_numpy()
         people = eligible["PWGTP"].to_numpy(float)
         puma = np.unique(eligible["PUMA"], return_inverse=True)[1]
-        matches = np.column_stack([eval_condition(eligible, c) for c in optional])
-        weights = np.array([c.get("weight", 1.0) for c in optional])
+        traits = [
+            (
+                np.array([a["weight"] for a in trait["answers"]]),
+                np.array([eval_condition(eligible, {"field": trait["field"], **a}) for a in trait["answers"]]),
+            )
+            for trait in optional
+        ]
         published = fit >= threshold
 
         def compare(member):
@@ -77,8 +82,12 @@ def main() -> None:
         }
         draws = []
         for _ in range(DRAWS):
-            w = weights * random.uniform(*WEIGHT_FACTORS, len(weights))
-            draws.append(compare(matches @ w / w.sum() >= threshold))
+            points, available = np.zeros(len(eligible)), 0.0
+            for weights, matches in traits:
+                w = weights * random.uniform(*WEIGHT_FACTORS, len(weights))
+                points += (w[:, None] * matches).max(axis=0)
+                available += w.max()
+            draws.append(compare(points / available >= threshold))
         rows["weights"] = np.median(draws, axis=0)
 
         label = f"{cohort['name']:28s}{people[published].sum():10,.0f}"

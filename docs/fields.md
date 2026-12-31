@@ -1,6 +1,6 @@
 # Available demographic fields (ACS PUMS)
 
-Every PUMS variable that can be pulled into the pipeline and used in a subculture vector. Some are already pulled in `pipeline.py`; others are listed for reference and can be added to `PERSON_VARS` or `HOUSING_VARS` when needed. Codes shown here are summarized. Dollar fields are in 2023 dollars (see METHODOLOGY.md, "Dollar amounts").
+Every PUMS variable that can be pulled into the pipeline and used in a cohort definition. The ones already loaded are listed in `data-pipeline/pums_fields.yaml`; add others there when needed. Codes shown here are summarized. Dollar fields are in 2023 dollars (see METHODOLOGY.md, "Dollar amounts").
 
 **Official source for the full code lists, value definitions, and any caveats:** [Census Bureau PUMS documentation](https://www.census.gov/programs-surveys/acs/microdata/documentation.html). Refer to that for authoritative values whenever a field's behavior is in doubt.
 
@@ -267,7 +267,7 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 
 ---
 
-## Operators usable in subculture YAML
+## Operators for conditions and answers
 
 - `eq` — field equals value
 - `in` — field is in `[values...]`
@@ -275,10 +275,8 @@ Every PUMS variable that can be pulled into the pipeline and used in a subcultur
 - `gte` / `lte` — `≥` / `≤` value
 - `industry_naics` — INDP code mapped to NAICS sector(s)
 - `occupation_soc_major` — OCCP code mapped to SOC major group(s)
-- `spanish` — LANP equals 1200 (Spanish)
-- `percentile_gte` — value is at or above the Nth percentile of the column
 
-`required: true` on a condition decides who is eligible and earns no points. Every other condition earns its weight.
+Conditions under `required` decide who is eligible. Answers under `optional` earn points. See [METHODOLOGY.md](../METHODOLOGY.md), "Subculture model".
 
 ---
 

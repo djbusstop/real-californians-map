@@ -1,8 +1,8 @@
 """Per-record cohort scoring and PUMA aggregation.
 
 Owns the editorial layer of the pipeline: how individual PUMS person
-records get evaluated against a cohort's trait vector, gated by
-required conditions, scored on the optional ones, thresholded into a
+records get evaluated against a cohort's traits, gated by the
+required ones, scored on the optional ones, thresholded into a
 binary membership indicator, and added up by PUMA.
 
 Methodology references live in METHODOLOGY.md ("Scoring") and in each
@@ -11,12 +11,13 @@ function's docstring.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 
 # Default membership threshold τ. A PUMS record counts as a cohort member iff
-# every `required: true` condition in the trait vector passes AND it earns at
-# least this share of the optional conditions' weight. Override per cohort by
+# every required condition passes AND it earns at least this share of the points
+# available from the optional traits. Override per cohort by
 # adding `threshold:` to the cohort entry in web/lib/library.json. See
 # METHODOLOGY.md "Scoring" for rationale.
 DEFAULT_MEMBERSHIP_THRESHOLD: float = 0.5
@@ -123,17 +124,18 @@ def eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
 def score_subculture(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Series]:
     """Find who is eligible for a cohort, and how well each of them fits it.
 
-    Required conditions decide who is eligible and earn nothing. Optional
-    conditions earn their weight when they match, and the fit score is the share
-    of that weight a record earns.
+    Required conditions decide who is eligible and earn nothing. Each optional
+    trait is a question about one field. Its answers carry weights, and a record
+    earns the highest weight among the answers it matches. The fit score is the
+    points earned as a share of the most the traits can give.
 
     Returns
     -------
     gate : pd.Series[bool]
-        True if every `required: true` condition holds.
+        True if every required condition holds.
     fit_score : pd.Series[float]
         Between 0 and 1; 0 for records that are not eligible. A cohort with no
-        optional conditions has nothing left to score, so everyone eligible gets 1.
+        optional traits has nothing left to score, so everyone eligible gets 1.
 
     Sources
     -------
@@ -145,24 +147,25 @@ def score_subculture(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Series]
     Weights chosen by judgement: Alkire & Foster (2011),
     https://doi.org/10.1016/j.jpubeco.2010.11.006, and Decancq & Lugo (2009),
     https://www.ophi.org.uk/sites/default/files/OPHI-wp18.pdf
-    Why the choice of traits matters more than exact weights: Dawes (1979),
-    https://doi.org/10.1037/0003-066X.34.7.571
-    Points and a cutoff used to target people: Schreiner (2011),
+    Traits as questions whose answers carry points, with a cutoff, used to
+    target people: Schreiner (2011),
     https://www.findevgateway.org/sites/default/files/publications/files/mfg-en-paper-a-simple-poverty-scorecard-for-timor-leste-sep-2011.pdf
     """
     gate = pd.Series(True, index=df.index)
-    points = pd.Series(0.0, index=df.index)
-    total = 0.0
-    for cond in sub["vector"]:
-        match = eval_condition(df, cond)
-        if cond.get("required"):
-            gate &= match.astype(bool)
-        else:
-            weight = cond.get("weight", 1.0)
-            points += weight * match
-            total += weight
+    for cond in sub["required"]:
+        gate &= eval_condition(df, cond).astype(bool)
 
-    fit_score = points / total if total else points + 1.0
+    points = pd.Series(0.0, index=df.index)
+    available = 0.0
+    for trait in sub.get("optional", []):
+        earned = [
+            answer["weight"] * eval_condition(df, {"field": trait["field"], **answer})
+            for answer in trait["answers"]
+        ]
+        points += np.maximum.reduce(earned)
+        available += max(answer["weight"] for answer in trait["answers"])
+
+    fit_score = points / available if available else points + 1.0
     return gate, fit_score.where(gate, 0.0)
 
 

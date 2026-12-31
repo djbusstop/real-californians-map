@@ -4,7 +4,7 @@ Improvements that were looked into in December 2026 and put off. None is built. 
 
 ## Group traits into themes
 
-**Now.** Every optional trait has its own weight in one long list. Queer leftist has 46, drawn from 31 survey fields, so some facts count more than once. Across all cohorts, about 25 of 144 optional traits barely change who gets in (removing one changes under 5% of members).
+**Now.** Every optional trait stands alone in one long list. Queer leftist has 31, and several measure nearly the same thing, such as household income, personal income and the poverty ratio. Across all cohorts, 14 of 117 optional traits barely change who gets in (removing one changes under 5% of members).
 
 **Idea.** Sort traits into a few themes such as work, home, household and money. Give each theme a weight and divide it among its traits. Drop traits that do nothing, and write a reason for each one that stays. A cohort builder could then ask about a few themes instead of dozens of traits.
 
