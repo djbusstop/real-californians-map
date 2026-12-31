@@ -270,7 +270,7 @@
     "proxy_gap": "The census does not ask about cheating, how anyone votes or what they believe, and being evil is not a variable\neither. Having been married before stands in for the cheating, and most remarried men have done nothing of the\nkind. It counts the cars at home but not their size or how much gas they burn. Nothing here shows that a man is\na father: the survey does not ask men about children who live somewhere else."
   },
   {
-    "id": "bilingual_baddie",
+    "id": "bilingual_baddies",
     "name": "Bilingual baddies",
     "vibe": "she's bilingual, she has to work, and she's fine with it DAMN",
     "color": "#f97316",
@@ -312,7 +312,7 @@
     "proxy_gap": "\"Thicc\" is not a census variable, and neither are style or social media presence. The language can be any language\nother than English."
   },
   {
-    "id": "hill_people",
+    "id": "california_hillbilly",
     "name": "California hillbilly",
     "vibe": "acid-dropping libertarian racists with more guns than teeth",
     "color": "#15803D",
