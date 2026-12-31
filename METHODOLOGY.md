@@ -77,7 +77,9 @@ The vectors in this implementation observe the following modeling constraints.
 
 Membership is decided in two steps: who is eligible, then who fits well enough. Members are then added up by PUMA.
 
-The rule has the same form as the 2019 classification criteria for lupus (Aringer et al. 2019): an entry requirement, then weighted points, then a cutoff. The weighted sum of yes/no conditions with a cutoff is also how Alkire & Foster (2011) identify people in poverty across many kinds of deprivation. There is one important difference from the medical case. Those criteria were tested against doctors' diagnoses, and nobody can say who is truly a queer leftist. Our weights and cutoffs are judgements, as Alkire & Foster's are, so we report how much they matter (see "How much the cutoff and weights matter").
+The UK government measures poverty with the same kind of rule. A child counts as in "low income and material deprivation" if their household's income is below a set level and their deprivation score is 25 or more out of 100. The score adds up the weights of the things the family cannot afford and divides by the most it could be ([DWP 2024](https://www.gov.uk/government/statistics/households-below-average-income-for-financial-years-ending-1995-to-2023/households-below-average-income-series-quality-and-methodology-information-report-fye-2023)). Geographers choose suitable land the same way: yes/no constraints rule places out, and weighted factors rank the rest (Eastman 1999). In urban studies, Freeman (2005) first finds the neighborhoods that could gentrify and then tests which did, without weights.
+
+These sources support the form of the rule, not our particular numbers. The UK weights come from how common each item is, and ours are chosen by hand, which Alkire & Foster (2011) allow for when they are stated openly. Cutoffs are a judgement everywhere: Freeman calls the one used there "admittedly arbitrary" and repeats the analysis with another. Nobody can say who is truly a queer leftist, so we also report how much our choices matter (see "How much the cutoff and weights matter").
 
 ### Step 1: Who is eligible
 
@@ -299,9 +301,11 @@ There is no randomness in the calculation. Dots are placed at random points insi
 
 - Alkire, S., & Foster, J. (2011). Counting and multidimensional poverty measurement. *Journal of Public Economics*, 95(7–8), 476–487. https://doi.org/10.1016/j.jpubeco.2010.11.006
 - Alkire, S., Foster, J., Seth, S., Santos, M. E., Roche, J. M., & Ballon, P. (2015). *Multidimensional Poverty Measurement and Analysis*. Oxford University Press. Ch. 8: https://ophi.org.uk/sites/default/files/2024-03/OPHIWP089_Ch8.pdf
-- Aringer, M., et al. (2019). 2019 European League Against Rheumatism/American College of Rheumatology classification criteria for systemic lupus erythematosus. *Arthritis & Rheumatology*, 71(9), 1400–1412. https://doi.org/10.1002/art.40930
 - Beckman, R. J., Baggerly, K. A., & McKay, M. D. (1996). Creating synthetic baseline populations. *Transportation Research Part A*, 30(6), 415–429.
 - Deming, W. E., & Stephan, F. F. (1940). On a least squares adjustment of a sampled frequency table when the expected marginal totals are known. *Annals of Mathematical Statistics*, 11(4), 427–444.
+- Department for Work and Pensions. (2024). *Households below average income series: quality and methodology information report FYE 2023*. https://www.gov.uk/government/statistics/households-below-average-income-for-financial-years-ending-1995-to-2023/households-below-average-income-series-quality-and-methodology-information-report-fye-2023
+- Eastman, J. R. (1999). Multi-criteria evaluation and GIS. In P. A. Longley, M. F. Goodchild, D. J. Maguire, & D. W. Rhind (Eds.), *Geographical Information Systems* (2nd ed., pp. 493–502). Wiley. https://www.geos.ed.ac.uk/~gisteac/gis_book_abridged/files/ch35.pdf
+- Freeman, L. (2005). Displacement or succession? Residential mobility in gentrifying neighborhoods. *Urban Affairs Review*, 40(4), 463–491. https://doi.org/10.1177/1078087404273341
 - Nagle, N. N., Buttenfield, B. P., Leyk, S., & Spielman, S. (2014). Dasymetric modeling and uncertainty. *Annals of the Association of American Geographers*, 104(1), 80–95. https://pmc.ncbi.nlm.nih.gov/articles/PMC4109831/
 - Saisana, M., Saltelli, A., & Tarantola, S. (2005). Uncertainty and sensitivity analysis techniques as tools for the quality assessment of composite indicators. *Journal of the Royal Statistical Society: Series A*, 168(2), 307–323. https://doi.org/10.1111/j.1467-985X.2005.00350.x
 - Solnit, R. (2010). *Infinite City: A San Francisco Atlas*. University of California Press.

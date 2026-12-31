@@ -137,10 +137,13 @@ def score_subculture(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Series]
 
     Sources
     -------
-    An entry requirement, then weighted points, then a cutoff: Aringer et al.
-    (2019), classification criteria for lupus, https://doi.org/10.1002/art.40930
-    A weighted share of yes/no conditions, with weights chosen by judgement:
-    Alkire & Foster (2011), https://doi.org/10.1016/j.jpubeco.2010.11.006
+    Eligibility, then a weighted share of yes/no conditions, then a cutoff:
+    the UK's official measure of low income and material deprivation (DWP 2024),
+    https://www.gov.uk/government/statistics/households-below-average-income-for-financial-years-ending-1995-to-2023/households-below-average-income-series-quality-and-methodology-information-report-fye-2023
+    The same form in geography, for choosing suitable land: Eastman (1999),
+    https://www.geos.ed.ac.uk/~gisteac/gis_book_abridged/files/ch35.pdf
+    Weights chosen by judgement: Alkire & Foster (2011),
+    https://doi.org/10.1016/j.jpubeco.2010.11.006
     """
     gate = pd.Series(True, index=df.index)
     points = pd.Series(0.0, index=df.index)
@@ -166,8 +169,10 @@ def compute_membership(
     A member is eligible and has a fit score at or above the threshold. The
     threshold is the author's judgement of how close a fit is close enough, like
     the poverty cutoff in Alkire & Foster (2011),
-    https://doi.org/10.1016/j.jpubeco.2010.11.006. How much it matters for each
-    cohort is measured by scripts/check_robustness.py.
+    https://doi.org/10.1016/j.jpubeco.2010.11.006. Freeman (2005) calls the
+    cutoff used to define gentrifying neighborhoods "admittedly arbitrary" and
+    repeats the analysis with another, https://doi.org/10.1177/1078087404273341.
+    scripts/check_robustness.py does the same for each cohort.
     """
     return (gate & (fit_score >= threshold)).astype(float)
 
