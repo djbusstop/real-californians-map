@@ -435,40 +435,6 @@
     "proxy_gap": "\"Leftist\" and \"queer\" are both inferred, not measured. SAME_SEX = 1\n(heavy soft) catches partnered queer records; the lifestyle bundle\n(creative or social-service occupation, no-car-urban-renter, part-time-\nbonused, DREM, nonfamily household, college enrolment) catches single\nLGBTQ records and lifestyle-aligned leftist allies. Cultural performance,\npolitics, and religion are not capturable in PUMS. The DREM weight\nencodes the LGBTQ minority-stress correlation (Meyer 2003) but is\nbroader than psychiatric diagnosis. The CA non-white-identity weight\nis the single documented exception to the no-race-gating principle\n(see METHODOLOGY)."
   },
   {
-    "id": "married_gays",
-    "name": "Married gays",
-    "vibe": "literally any gay married couple. that's the whole thing.",
-    "color": "#a78bfa",
-    "tract_marginals": [
-      "B25024_005E",
-      "B25024_006E",
-      "B25024_009E"
-    ],
-    "vector": [
-      {
-        "field": "SAME_SEX",
-        "op": "eq",
-        "value": 1,
-        "weight": 2,
-        "required": true
-      },
-      {
-        "field": "MAR",
-        "op": "eq",
-        "value": 1,
-        "weight": 2,
-        "required": true
-      },
-      {
-        "field": "AGEP",
-        "op": "gte",
-        "value": 18,
-        "weight": 0.5
-      }
-    ],
-    "proxy_gap": "Captures same-sex married couples. PUMS classifies same-sex married spouses via RELSHIPP=23,\nwhich is what SAME_SEX is derived from. Doesn't distinguish lesbian from gay-male couples in\nthe score, though the tract marginal biases dot placement toward gay-male-coded enclaves."
-  },
-  {
     "id": "crumbl_cookie_couple",
     "name": "Crumbl cookie couple",
     "vibe": "newlywed homeowners with a peace lily, a Tesla, and a Bachelor in Paradise watch-party tradition",
@@ -669,6 +635,263 @@
       }
     ],
     "proxy_gap": "Captures young married new-homeowner suburban couples doing the standard W2-and-mortgage life.\nDoesn't capture Taylor Swift fandom, golf habits, religious affiliation, or any of the other\ncultural details. The visible map is \"demographically boring\" and that IS the archetype."
+  },
+  {
+    "id": "divorced_wine_moms",
+    "name": "Divorced wine moms",
+    "vibe": "kept the house. kept the good glasses.",
+    "color": "#831843",
+    "threshold": 0.55,
+    "tract_marginals": [
+      "B12001_019E",
+      "B19001_016E"
+    ],
+    "vector": [
+      {
+        "field": "SEX",
+        "op": "eq",
+        "value": 2,
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "MAR",
+        "op": "in",
+        "value": [
+          3,
+          4
+        ],
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "AGEP",
+        "op": "range",
+        "value": [
+          38,
+          65
+        ],
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "RELSHIPP",
+        "op": "in",
+        "value": [
+          20,
+          22,
+          24
+        ],
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "OIP",
+        "op": "gte",
+        "value": 1,
+        "weight": 3
+      },
+      {
+        "field": "HINCP",
+        "op": "gte",
+        "value": 100000,
+        "weight": 3
+      },
+      {
+        "field": "PAOC",
+        "op": "in",
+        "value": [
+          1,
+          2,
+          3
+        ],
+        "weight": 2
+      },
+      {
+        "field": "TEN",
+        "op": "in",
+        "value": [
+          1,
+          2
+        ],
+        "weight": 2
+      },
+      {
+        "field": "BLD",
+        "op": "eq",
+        "value": 2,
+        "weight": 2
+      },
+      {
+        "field": "SCHL",
+        "op": "gte",
+        "value": 21,
+        "weight": 1
+      },
+      {
+        "field": "OCCP",
+        "op": "occupation_soc_major",
+        "value": [
+          11,
+          13,
+          25,
+          43
+        ],
+        "weight": 1
+      },
+      {
+        "field": "OCCP",
+        "op": "eq",
+        "value": 4920,
+        "weight": 1
+      },
+      {
+        "field": "JWTRNS",
+        "op": "eq",
+        "value": 11,
+        "weight": 1
+      }
+    ],
+    "proxy_gap": "The wine is not in the census. Neither is motherhood once the kids leave: it only shows children living at\nhome, so age 38 to 65 stands in for having had kids, and some women without children are counted. Other income\n(OIP) covers alimony and child support but also unemployment and VA payments. Only women who head the household\nor are the head's partner count, so that the house and income are theirs and not a parent's or sibling's."
+  },
+  {
+    "id": "moneybags",
+    "name": "Moneybags",
+    "vibe": "it's morning in america and the kids still haven't moved out.",
+    "color": "#ca8a04",
+    "threshold": 0.72,
+    "tract_marginals": [
+      "B19001_017E",
+      "B08301_003E"
+    ],
+    "vector": [
+      {
+        "field": "SEX",
+        "op": "eq",
+        "value": 1,
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "AGEP",
+        "op": "range",
+        "value": [
+          55,
+          70
+        ],
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "MAR",
+        "op": "eq",
+        "value": 1,
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "MARHT",
+        "op": "in",
+        "value": [
+          2,
+          3
+        ],
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "RELSHIPP",
+        "op": "in",
+        "value": [
+          20,
+          21
+        ],
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "ESR",
+        "op": "in",
+        "value": [
+          1,
+          2
+        ],
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "PINCP",
+        "op": "gte",
+        "value": 150000,
+        "weight": 1,
+        "required": true
+      },
+      {
+        "field": "PINCP",
+        "op": "gte",
+        "value": 200000,
+        "weight": 3
+      },
+      {
+        "field": "NP",
+        "op": "gte",
+        "value": 3,
+        "weight": 3
+      },
+      {
+        "field": "HUPAC",
+        "op": "eq",
+        "value": 4,
+        "weight": 1
+      },
+      {
+        "field": "JWTRNS",
+        "op": "eq",
+        "value": 1,
+        "weight": 2
+      },
+      {
+        "field": "OCCP",
+        "op": "occupation_soc_major",
+        "value": [
+          11,
+          13,
+          23
+        ],
+        "weight": 2
+      },
+      {
+        "field": "WIF",
+        "op": "gte",
+        "value": 2,
+        "weight": 1
+      },
+      {
+        "field": "COW",
+        "op": "in",
+        "value": [
+          1,
+          7
+        ],
+        "weight": 1
+      },
+      {
+        "field": "INTP",
+        "op": "gte",
+        "value": 5000,
+        "weight": 1
+      },
+      {
+        "field": "TEN",
+        "op": "in",
+        "value": [
+          1,
+          2
+        ],
+        "weight": 1
+      }
+    ],
+    "proxy_gap": "The census does not ask how anyone votes, so nothing here measures politics, and being selfish is not a variable\neither. The model scores one person at a time, so it cannot see that his wife works in the service industry, only\nthat two or more people in the family worked. It has no direct field for grown children at home: three or more\npeople in the household with nobody under 18 stands in for that, and could also be a parent or another relative."
   },
   {
     "id": "bilingual_baddie",
@@ -1259,121 +1482,37 @@
     "proxy_gap": "Aimed at the severe-untreated-mental-illness archetype. DREM (cognitive\n/ mental-health difficulty) is the heaviest soft signal at weight 5;\nthe structural gate is DIS=1 + PUBCOV=1 + age 25-55. The \"stinks like\npiss\" detail is proxied by PLM=2 (incomplete plumbing \u2014 no shower /\nno toilet); the unhoused / sheltered subset is captured by RELSHIPP=38\n(noninstitutionalized group quarters) and TEN=4 (occupied without\npayment). PUMS does not reach the entirely unsheltered population.\nAddiction, psychiatric diagnosis, criminal-justice involvement, and\nyelling-in-public are unmeasurable. Geography expected: Tenderloin and\nMission (SF), Skid Row and parts of Hollywood (LA), East Oakland,\ncentral San Diego, downtown Sacramento, plus the working-class non-\nmajor cities (Stockton, Modesto, Bakersfield, Fresno, San Bernardino)."
   },
   {
-    "id": "divorced_wine_moms",
-    "name": "Divorced wine moms",
-    "vibe": "kept the house. kept the good glasses.",
-    "color": "#831843",
-    "threshold": 0.55,
+    "id": "married_gays",
+    "name": "Married gays",
+    "vibe": "literally any gay married couple. that's the whole thing.",
+    "color": "#a78bfa",
     "tract_marginals": [
-      "B12001_019E",
-      "B19001_016E"
+      "B25024_005E",
+      "B25024_006E",
+      "B25024_009E"
     ],
     "vector": [
       {
-        "field": "SEX",
+        "field": "SAME_SEX",
         "op": "eq",
-        "value": 2,
-        "weight": 1,
+        "value": 1,
+        "weight": 2,
         "required": true
       },
       {
         "field": "MAR",
-        "op": "in",
-        "value": [
-          3,
-          4
-        ],
-        "weight": 1,
+        "op": "eq",
+        "value": 1,
+        "weight": 2,
         "required": true
       },
       {
         "field": "AGEP",
-        "op": "range",
-        "value": [
-          38,
-          65
-        ],
-        "weight": 1,
-        "required": true
-      },
-      {
-        "field": "RELSHIPP",
-        "op": "in",
-        "value": [
-          20,
-          22,
-          24
-        ],
-        "weight": 1,
-        "required": true
-      },
-      {
-        "field": "OIP",
         "op": "gte",
-        "value": 1,
-        "weight": 3
-      },
-      {
-        "field": "HINCP",
-        "op": "gte",
-        "value": 100000,
-        "weight": 3
-      },
-      {
-        "field": "PAOC",
-        "op": "in",
-        "value": [
-          1,
-          2,
-          3
-        ],
-        "weight": 2
-      },
-      {
-        "field": "TEN",
-        "op": "in",
-        "value": [
-          1,
-          2
-        ],
-        "weight": 2
-      },
-      {
-        "field": "BLD",
-        "op": "eq",
-        "value": 2,
-        "weight": 2
-      },
-      {
-        "field": "SCHL",
-        "op": "gte",
-        "value": 21,
-        "weight": 1
-      },
-      {
-        "field": "OCCP",
-        "op": "occupation_soc_major",
-        "value": [
-          11,
-          13,
-          25,
-          43
-        ],
-        "weight": 1
-      },
-      {
-        "field": "OCCP",
-        "op": "eq",
-        "value": 4920,
-        "weight": 1
-      },
-      {
-        "field": "JWTRNS",
-        "op": "eq",
-        "value": 11,
-        "weight": 1
+        "value": 18,
+        "weight": 0.5
       }
     ],
-    "proxy_gap": "The wine is not in the census. Neither is motherhood once the kids leave: it only shows children living at\nhome, so age 38 to 65 stands in for having had kids, and some women without children are counted. Other income\n(OIP) covers alimony and child support but also unemployment and VA payments. Only women who head the household\nor are the head's partner count, so that the house and income are theirs and not a parent's or sibling's."
+    "proxy_gap": "Captures same-sex married couples. PUMS classifies same-sex married spouses via RELSHIPP=23,\nwhich is what SAME_SEX is derived from. Doesn't distinguish lesbian from gay-male couples in\nthe score, though the tract marginal biases dot placement toward gay-male-coded enclaves."
   }
 ]
