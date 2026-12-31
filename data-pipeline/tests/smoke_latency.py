@@ -66,10 +66,6 @@ def main() -> int:
         flush=True,
     )
     print(
-        f"loocv_r_squared: {result['stats']['loocv_r_squared']}",
-        flush=True,
-    )
-    print(
         f"n_pumas_nonzero: {result['stats']['n_pumas_nonzero']}/"
         f"{result['stats']['n_pumas_total']}",
         flush=True,
@@ -77,7 +73,7 @@ def main() -> int:
     print(f"tract_scores entries: {len(result['tract_scores'])}", flush=True)
     print(flush=True)
 
-    print("=== Warm run (same cohort, marginal cache hot) ===", flush=True)
+    print("=== Warm run (same cohort) ===", flush=True)
     t0 = time.time()
     result2 = score_one_cohort(state, test_cohort)
     t_warm = time.time() - t0

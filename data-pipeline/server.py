@@ -1,21 +1,14 @@
 """FastAPI server exposing the cohort scoring pipeline as an HTTP service.
 
 Implements ``POST /score`` per ``docs/cohort_api_spec.md``. Loads the
-expensive pipeline state (PUMS DataFrame, crosswalks, spatial weights,
-PUMA centroids, tract-population marginal) once at startup and holds it
-in process memory across requests. Per-request work is just the
-single-cohort pipeline run (PUMS scoring -> PUMA aggregation -> tract
-marginal fetch -> ridge+NNLS -> FH+EBLUP -> bootstrap -> raking) which
-is wrapped by ``service.score_one_cohort()``.
+survey records and the household-to-tract shares once at startup and holds
+them in process memory. Per-request work is ``service.score_one_cohort()``.
 
 Caching:
   - Cohort result cache (disk). Key: 12-hex content hash of the cohort
     definition. One file per cohort (``response_<hash>.json``) holds
     the full response including inline tract_scores. Cache hits read
     this file and return verbatim.
-  - Marginal cache (in-process). Held inside the ``ServerState``; reused
-    across cohorts within the same process. Survives requests, not
-    restarts.
 
 Run with:
     cd data-pipeline
@@ -38,7 +31,6 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from data_prep import HOUSING_VARS, PERSON_VARS
-from sae import MarginalFetchError
 from scoring import CODE_RANGES
 from service import (
     ServerState,
@@ -73,8 +65,6 @@ KNOWN_OPS: set[str] = {
     "occupation_soc_major",
     "industry_naics",
 }
-
-MAX_MARGINALS = 8
 
 
 # ---------------------------------------------------------------------------
@@ -136,7 +126,6 @@ class CohortRequest(BaseModel):
     name: str
     vibe: str
     threshold: float = Field(default=0.5, gt=0, le=1)
-    tract_marginals: List[str] = Field(..., min_length=1, max_length=MAX_MARGINALS)
     vector: List[VectorEntry] = Field(..., min_length=1)
     proxy_gap: Optional[str] = None
 
@@ -151,16 +140,6 @@ class CohortStats(BaseModel):
     concentration_index: float
     n_pumas_nonzero: int
     n_pumas_total: int
-    r_squared: Optional[float]
-    loocv_r_squared: Optional[float]
-    morans_i_residual: Optional[float]
-    morans_i_z_score: Optional[float]
-    morans_i_p_value: Optional[float]
-    residual_std: Optional[float]
-    lambda_chosen: Optional[float]
-    fay_herriot_median_gamma: Optional[float]
-    feature_names: List[str]
-    feature_coefs: List[Optional[float]]
 
 
 class CohortResponse(BaseModel):
@@ -186,10 +165,8 @@ class CohortResponse(BaseModel):
 async def lifespan(app: FastAPI):
     """Initialize and hold the long-lived ServerState across requests.
 
-    First-call latency depends on whether parquet caches are warm; with
-    warm caches this takes about 5-15 seconds (PUMS DataFrame load +
-    crosswalk + tract-population marginal + spatial weights). Cold (first
-    run) it can take several minutes due to PUMS CSV downloads.
+    About half a minute once the downloads are cached. The first run can take
+    several minutes because of them.
     """
     COHORT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     print("[server] starting; loading ServerState...")
@@ -246,7 +223,6 @@ def health() -> dict:
     return {
         "status": "ok",
         "pums_records": len(state.pums_df),
-        "marginal_cache_size": len(state.marginal_cache),
     }
 
 
@@ -279,13 +255,7 @@ def score(req: CohortRequest, request: Request) -> CohortResponse:
     # canonical_cohort_hash callers diverged, which is a programming bug
     # that should surface as a 500 rather than be silenced by `python -O`.
     print(f"[score] miss {cohort_hash} ({req.name!r}): running pipeline...")
-    try:
-        result = score_one_cohort(state, cohort_def)
-    except MarginalFetchError as e:
-        raise HTTPException(
-            status_code=502,
-            detail={"code": "marginal_fetch_failed", "message": str(e)},
-        ) from e
+    result = score_one_cohort(state, cohort_def)
     if result["id"] != cohort_hash:
         raise HTTPException(
             status_code=500,
@@ -401,8 +371,6 @@ def _classify_builtin_error_code(err_type: str, field_path: str | None) -> str:
     # Field-path-specific mappings first.
     if field_path == "threshold":
         return "bad_threshold"
-    if field_path == "tract_marginals":
-        return "bad_marginal_count"
     if field_path == "vector" and err_type in {"too_short", "list_type", "missing"}:
         return "no_vector"
     # Otherwise fall back to a generic code; the message still tells the

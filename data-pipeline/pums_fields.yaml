@@ -9,11 +9,6 @@
 # from RELSHIPP codes 23 (same-sex spouse) and 24 (same-sex unmarried partner)
 # and is not enumerated below. See METHODOLOGY.md "Field derivation policy"
 # for the derivation policy and academic basis.
-#
-# Replicate weights PWGTP1..PWGTP{n_replicate_weights} are generated from the
-# count below; not enumerated.
-
-n_replicate_weights: 80
 
 # Dollar fields and the factor that converts each to 2023 dollars. These are
 # the full lists from the 2019-2023 PUMS User Guide, p. 17, so a dollar field

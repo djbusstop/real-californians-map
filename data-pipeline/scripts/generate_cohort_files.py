@@ -50,8 +50,8 @@ OUT_DIR = _PROJECT_ROOT / "web" / "public" / "data" / "cohorts"
 
 class _LazyServerState:
     """One-shot lazy holder for ServerState. The actual load is
-    expensive (PUMS parquet + ACS marginal fetches + spatial weights);
-    we only pay it if at least one cohort cache-misses."""
+    expensive (it places every household in the state); we only pay it if
+    at least one cohort cache-misses."""
 
     def __init__(self) -> None:
         self._state: ServerState | None = None
@@ -81,7 +81,7 @@ def main() -> int:
         library_id = cohort["id"]
         # The library cohort dict is passed straight to the scoring
         # functions. canonical_cohort_hash and score_one_cohort only
-        # read threshold / tract_marginals / vector / name; any other
+        # read threshold / vector / name; any other
         # fields (color, the library's own id) are silently ignored.
         cohort_hash = canonical_cohort_hash(cohort)
         cache_file = COHORT_CACHE_DIR / f"response_{cohort_hash}.json"

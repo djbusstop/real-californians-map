@@ -5,11 +5,6 @@
     "vibe": "takes the bus to therapy. hates capitalism but isn't bad at it",
     "color": "#0d9488",
     "threshold": 0.45,
-    "tract_marginals": [
-      "B25024_005E",
-      "B25024_006E",
-      "B08301_010E"
-    ],
     "vector": [
       {
         "field": "SAME_SEX",
@@ -439,11 +434,6 @@
     "name": "Crumbl cookie couple",
     "vibe": "newlywed homeowners with a peace lily, a Tesla, and a Bachelor in Paradise watch-party tradition",
     "color": "#ec4899",
-    "tract_marginals": [
-      "B11003_002E",
-      "B25024_002E",
-      "B19001_016E"
-    ],
     "vector": [
       {
         "field": "AGEP",
@@ -642,10 +632,6 @@
     "vibe": "kept the house. kept the good glasses.",
     "color": "#831843",
     "threshold": 0.55,
-    "tract_marginals": [
-      "B12001_019E",
-      "B19001_016E"
-    ],
     "vector": [
       {
         "field": "SEX",
@@ -760,10 +746,6 @@
     "vibe": "it's morning in america and the kids still haven't moved out.",
     "color": "#ca8a04",
     "threshold": 0.72,
-    "tract_marginals": [
-      "B19001_017E",
-      "B08301_003E"
-    ],
     "vector": [
       {
         "field": "SEX",
@@ -898,13 +880,6 @@
     "name": "Bilingual baddies",
     "vibe": "she's bilingual, she has to work, and she's fine with it DAMN",
     "color": "#f97316",
-    "tract_marginals": [
-      "B03002_012E",
-      "C16001_003E",
-      "C16001_027E",
-      "C16001_024E",
-      "C16001_015E"
-    ],
     "vector": [
       {
         "field": "SEX",
@@ -1040,11 +1015,6 @@
     "name": "California hillbilly",
     "vibe": "acid-dropping libertarian racists with more guns than teeth",
     "color": "#15803D",
-    "tract_marginals": [
-      "B25032_010E",
-      "B25040_007E",
-      "B25040_003E"
-    ],
     "vector": [
       {
         "field": "AGEP",
@@ -1267,12 +1237,6 @@
     "name": "Crazy person on the bus",
     "vibe": "yells at the bus stop, talks to themself on the way to nowhere in particular, isn't well, isn't OK",
     "color": "#2e3745",
-    "tract_marginals": [
-      "B19057_002E",
-      "B22002_002E",
-      "B27003_004E",
-      "B26001_001E"
-    ],
     "vector": [
       {
         "field": "AGEP",
@@ -1486,11 +1450,6 @@
     "name": "Married gays",
     "vibe": "literally any gay married couple. that's the whole thing.",
     "color": "#a78bfa",
-    "tract_marginals": [
-      "B25024_005E",
-      "B25024_006E",
-      "B25024_009E"
-    ],
     "vector": [
       {
         "field": "SAME_SEX",
@@ -1513,6 +1472,6 @@
         "weight": 0.5
       }
     ],
-    "proxy_gap": "Captures same-sex married couples. PUMS classifies same-sex married spouses via RELSHIPP=23,\nwhich is what SAME_SEX is derived from. Doesn't distinguish lesbian from gay-male couples in\nthe score, though the tract marginal biases dot placement toward gay-male-coded enclaves."
+    "proxy_gap": "Captures same-sex married couples. PUMS classifies same-sex married spouses via RELSHIPP=23,\nwhich is what SAME_SEX is derived from. Doesn't distinguish lesbian from gay-male couples."
   }
 ]

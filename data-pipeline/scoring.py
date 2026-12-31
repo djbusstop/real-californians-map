@@ -3,24 +3,15 @@
 Owns the editorial layer of the pipeline: how individual PUMS person
 records get evaluated against a cohort's trait vector, gated by
 required conditions, summed into a soft fit score, thresholded into a
-binary membership indicator, and aggregated up to PUMAs with
-successive-difference replicate-weight variance. Also parses cohort
-definitions to extract the ACS tract-marginal codes the SAE step will
-need.
+binary membership indicator, and added up by PUMA.
 
-Methodology references live in METHODOLOGY.md ("Scoring", "PUMA
-aggregation", "SDR variance") and in each function's docstring. The
-numerical primitives are unchanged from when this code lived in
-pipeline.py; this module is purely a reorganization.
+Methodology references live in METHODOLOGY.md ("Scoring") and in each
+function's docstring.
 """
 
 from __future__ import annotations
 
 import pandas as pd
-
-# Replicate-weight count lives with the field catalog loader in data_prep;
-# imported here for aggregate_to_puma_variance's SDR computation.
-from data_prep import N_REPLICATE_WEIGHTS
 
 
 # Default membership threshold τ. A PUMS record counts as a cohort member iff
@@ -194,58 +185,3 @@ def aggregate_to_puma(df: pd.DataFrame, indicators: dict[str, pd.Series]) -> dic
         for puma, val in per_puma.items():
             out.setdefault(str(puma), {})[sub_id] = round(float(val), 1)
     return out
-
-
-def aggregate_to_puma_variance(
-    df: pd.DataFrame, indicators: dict[str, pd.Series]
-) -> dict[str, dict[str, float]]:
-    """Compute the sampling variance of each PUMA-level cohort estimate via
-    the Census-published successive-difference replication (SDR) formula:
-
-        Var(θ̂) = (4/80) · Σ_r (θ̂_r − θ̂)²
-
-    where θ̂ uses the main weight PWGTP and θ̂_r uses replicate weight PWGTPr.
-    Reference: Wolter 2007, *Introduction to Variance Estimation*, 2nd ed.,
-    Springer, §3.7; Census Bureau, *PUMS Accuracy of the Data* (2023).
-
-    With binary cohort membership indicators as input, this is the SDR
-    variance of a population total (count of cohort members in each PUMA),
-    the canonical use case for the formula.
-
-    Returns: { puma_code: { subculture_id: sampling_variance_of_count } }.
-    """
-    if "PWGTP1" not in df.columns:
-        # Replicate weights weren't loaded; cannot estimate sampling variance.
-        return {}
-
-    rep_cols = [f"PWGTP{i}" for i in range(1, N_REPLICATE_WEIGHTS + 1)]
-    rep_cols = [c for c in rep_cols if c in df.columns]
-    if len(rep_cols) < 4:
-        return {}
-
-    # Single groupby across all 81 weight columns (main + N replicates) per
-    # cohort, instead of N+1 sequential groupby.sum() calls. Splits PUMA once
-    # and runs the 81 column sums on the grouped frame, which is ~5-10×
-    # faster than the looped form (groupby setup is amortized).
-    out: dict[str, dict[str, float]] = {}
-    puma_index = df["PUMA"].astype(str)
-    weight_cols = ["PWGTP"] + rep_cols
-    weights_arr = df[weight_cols].to_numpy()  # shape (n, 81)
-
-    for sub_id, indicator in indicators.items():
-        ind_arr = indicator.to_numpy()  # shape (n,)
-        weighted = pd.DataFrame(
-            ind_arr[:, None] * weights_arr,
-            columns=weight_cols,
-            index=df.index,
-        )
-        grouped = weighted.groupby(puma_index).sum()
-        main_per_puma = grouped["PWGTP"]
-        rep_per_puma = grouped[rep_cols]
-        squared_dev = rep_per_puma.subtract(main_per_puma, axis=0).pow(2)
-        var_per_puma = (4.0 / len(rep_cols)) * squared_dev.sum(axis=1)
-        for puma, val in var_per_puma.items():
-            out.setdefault(str(puma), {})[sub_id] = float(val)
-    return out
-
-

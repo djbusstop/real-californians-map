@@ -35,7 +35,6 @@ def _base_cohort() -> dict:
         "name": "test",
         "vibe": "test vibe",
         "threshold": 0.5,
-        "tract_marginals": ["B01001_001E"],
         "vector": [
             {
                 "field": "AGEP",
@@ -74,17 +73,6 @@ class TestCanonicalCohortHash(unittest.TestCase):
             {"field": "SEX", "op": "eq", "value": 1, "weight": 2, "required": True},
         ]
         b = {**a, "vector": list(reversed(a["vector"]))}
-        self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
-
-    def test_tract_marginal_order_does_not_affect_hash(self):
-        a = _base_cohort()
-        a["tract_marginals"] = ["B01001_001E", "B25024_002E"]
-        b = {**a, "tract_marginals": ["B25024_002E", "B01001_001E"]}
-        self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
-
-    def test_duplicate_tract_marginals_collapsed(self):
-        a = _base_cohort()
-        b = {**a, "tract_marginals": ["B01001_001E", "B01001_001E"]}
         self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
 
     def test_in_value_order_does_not_affect_hash(self):
