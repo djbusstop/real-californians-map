@@ -78,7 +78,7 @@ CODE_RANGES: dict[str, dict[int, tuple[int, int]]] = {
 }
 
 
-def _eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
+def eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
     """Returns a 0..1 Series indicating how well each row satisfies the condition.
 
     If the named field is not in the DataFrame, returns all zeros (so the
@@ -152,7 +152,7 @@ def score_subculture(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Series]
 
     for cond in sub["vector"]:
         weight = cond.get("weight", 1.0)
-        match = _eval_condition(df, cond)
+        match = eval_condition(df, cond)
         if cond.get("required"):
             gate &= match.astype(bool)
         score += weight * match

@@ -15,7 +15,7 @@ if str(_DATA_PIPELINE_DIR) not in sys.path:
 
 import sae  # noqa: E402
 from data_prep import _to_2023_dollars  # noqa: E402
-from scoring import _eval_condition  # noqa: E402
+from scoring import eval_condition  # noqa: E402
 
 
 class TestInputs(unittest.TestCase):
@@ -23,15 +23,15 @@ class TestInputs(unittest.TestCase):
         # PUMS codes with their published SOCP / NAICSP group.
         jobs = pd.DataFrame({"OCCP": [1021, 3500, 4110, None]})  # 15, 29, 35
         food = {"field": "OCCP", "op": "occupation_soc_major", "value": [35]}
-        self.assertEqual(_eval_condition(jobs, food).tolist(), [0, 0, 1, 0])
+        self.assertEqual(eval_condition(jobs, food).tolist(), [0, 0, 1, 0])
 
         work = pd.DataFrame({"INDP": [8590, 8660, 8680, 8770]})  # 71, 72, 72, 81
         arts = {"field": "INDP", "op": "industry_naics", "value": [71]}
-        self.assertEqual(_eval_condition(work, arts).tolist(), [1, 0, 0, 0])
+        self.assertEqual(eval_condition(work, arts).tolist(), [1, 0, 0, 0])
 
         # A group missing from the table must not quietly match nobody.
         with self.assertRaises(ValueError):
-            _eval_condition(work, {**arts, "value": [48]})
+            eval_condition(work, {**arts, "value": [48]})
 
     def test_unfetchable_marginal_raises(self):
         page = Mock(text="<html>Missing Key</html>")
