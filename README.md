@@ -1,78 +1,50 @@
 # Where Real Californians Live
 
-An interactive web map of California subcultures, modeled from American Community Survey (ACS) data via editable definitions. Each subculture is a curated cultural archetype defined as a weighted combination of census variables. The map renders the geographic concentration of each subculture as dots inside California census tracts.
+An interactive map of California subcultures, built from Census data. Each subculture (a "cohort") is defined by answers to the American Community Survey. The map shows where the people who fit live, as dots inside census tracts.
 
-The project has two layers: an editorial layer (the subculture definitions, which are subjective and arguable) and an analytical layer (how those definitions are scored against census data, which is reproducible). The editorial layer is open in `web/lib/library.json`; the analytical layer is documented in [METHODOLOGY.md](./METHODOLOGY.md).
+Live site: https://real-californians-map.vercel.app
 
-## How it's built
+The definitions are opinions, and they are all in [`web/lib/library.json`](./web/lib/library.json). How they are applied to the data is described, with sources, in [METHODOLOGY.md](./METHODOLOGY.md).
 
-`data-pipeline/` is a Python service. `data_prep.py` builds the PUMS parquet artifact once; `server.py` runs a FastAPI service that scores cohort definitions on demand and returns tract-level scores. `scripts/generate_clipped_tracts.py` produces the tract GeoJSON the frontend renders.
+## See the map
 
-`web/` is a Next.js app that ships the cohort library, fetches tract scores from the FastAPI service per cohort, and renders results as a dot-density map with MapLibre GL.
-
-## Quick start
-
-You'll need Python 3.10+ and Node 18+.
-
-**1. Build the PUMS parquet and clipped tracts.** From `data-pipeline/`:
-
-```sh
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python data_prep.py
-python scripts/generate_clipped_tracts.py
-```
-
-`data_prep.py` downloads the CA PUMS 5-Year CSVs (~520 MB person + housing) and writes `cache/pums_ca.parquet`. First run takes 10-20 minutes; subsequent runs reuse the cache.
-
-`scripts/generate_clipped_tracts.py` downloads the TIGER tract shapefile and the cartographic boundary state file, clips tracts against California's land polygon, and writes `web/public/data/tracts_ca.geojson` directly.
-
-**2. Run the scoring service.** From `data-pipeline/`:
-
-```sh
-uvicorn server:app --host 0.0.0.0 --port 8000
-```
-
-The server loads the survey and places every household in a tract, which takes about half a minute, then serves `POST /score`. Responses are cached on disk by content hash. The first start downloads the Census tract tables and needs a free [Census API key](https://api.census.gov/data/key_signup.html) in `CENSUS_API_KEY`.
-
-**3. Run the web app.** From `web/`:
+You need Node 18 or later. From `web/`:
 
 ```sh
 npm install
 npm run dev
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000. The map data is included in this repository.
 
-## Editing subcultures
+## Change a cohort
 
-Each cohort in `web/lib/library.json` has two lists. People must meet every condition under `required` to be eligible. Each trait under `optional` is a question about one census field whose answers earn points, and people belong if they earn at least `threshold` of the points available. [METHODOLOGY.md](./METHODOLOGY.md) explains this with an example.
-
-After editing, rebuild the map files from `data-pipeline/` and reload the page:
+This needs the Python pipeline. Set it up as described in [data-pipeline/README.md](./data-pipeline/README.md), then edit `web/lib/library.json` and rebuild the map files from `data-pipeline/`:
 
 ```sh
 python scripts/generate_cohort_files.py
 ```
 
-The site reads those files. It asks the scoring service only for a cohort that has no file yet.
+Reload the page to see the result.
 
-`data-pipeline/pums_fields.yaml` is the catalog of every census variable the pipeline loads, with inline comments describing each. `docs/fields.md` is a longer-form reference.
+## What is here
 
-## Methodology
-
-See [METHODOLOGY.md](./METHODOLOGY.md) for the full description of data sources, scoring, placing people in tracts, dot density rendering, and limitations.
+| Folder or file | Contents |
+|---|---|
+| [`web/`](./web/README.md) | The Next.js site, the cohort library and the map data |
+| [`data-pipeline/`](./data-pipeline/README.md) | Python code that scores cohorts and places people in tracts |
+| [`METHODOLOGY.md`](./METHODOLOGY.md) | Data, method, checks, limitations and references |
+| [`docs/fields.md`](./docs/fields.md) | The survey fields a cohort can use |
+| [`docs/cohort_api_spec.md`](./docs/cohort_api_spec.md) | The scoring service's request and response |
+| [`docs/future_work.md`](./docs/future_work.md), [`docs/product_ideas.md`](./docs/product_ideas.md) | Ideas for later |
 
 ## Data sources
 
-- ACS Public Use Microdata Sample (PUMS), 2023 5-Year, California (~5% pooled sample, ~2M person records)
-- ACS 5-Year Detailed Tables, 2023, tract level (to place people in tracts)
-- 2020 Census Demographic and Housing Characteristics File, tract level (to check the result)
-- TIGER/Line shapefiles for census tract boundaries
-- Census Bureau tract-to-PUMA crosswalk
-- OpenFreeMap (positron style) for the basemap
-
-All Census data is free and public.
+- American Community Survey (ACS) Public Use Microdata Sample, 2019–2023, California: 1.85 million person records, about 5% of the population
+- ACS 5-year detailed tables, 2019–2023, by census tract
+- 2020 Census Demographic and Housing Characteristics File, used to check the result
+- Census Bureau tract boundaries, state boundary and tract-to-PUMA crosswalk
+- [OpenFreeMap](https://openfreemap.org) for the basemap
 
 ## License
 

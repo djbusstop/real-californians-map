@@ -1,66 +1,34 @@
-# Real Californians: web app
+# Web app
 
-The Next.js app. Renders the subculture cohorts as dot density on California census tracts. The cohort library (`lib/library.json`) ships with the app; the actual tract scores come from the FastAPI scoring service in `../data-pipeline/`.
+A Next.js app that draws the cohorts on a MapLibre map of California. To run it, see [Where Real Californians Live](../README.md).
 
-## First-run setup
+## How it works
 
-Requires Node 18+ and npm. From this folder (`web/`):
+- `app/page.tsx` reads `lib/library.json`, then loads each cohort's tract counts from `public/data/cohorts/<id>.json`. If a cohort has no file, it asks the scoring service (`POST /score`). If that fails too, the cohort is left off the map.
+- `components/MapView.tsx` loads the tract boundaries from `public/data/tracts_ca.geojson`, which is about 85 MB, and draws the dots. One dot is about 10 people, at a random point in the tract. The dots are placed again each time the page loads or a cohort is switched on or off.
+- The legend switches cohorts on and off, and a slider changes the dot size. The legend is hidden on screens up to 768 pixels wide.
 
-```sh
-npm install
-npm run dev
-```
+## Settings
 
-Then open http://localhost:3000.
+| Setting | Where |
+|---|---|
+| Cohort definitions, names and colors | `lib/library.json` |
+| People per dot (`DOTS_PER_UNIT`) | `components/MapView.tsx` |
+| Dot size at each zoom level (`BASE_RADIUS_STOPS`) | `components/MapView.tsx` |
+| Address of the scoring service | `COHORT_API_BASE` environment variable, `http://localhost:8000` by default |
 
-The page expects two things to exist:
+After changing a definition, rebuild the cohort files. See [data-pipeline/README.md](../data-pipeline/README.md#change-a-cohort).
 
-- `public/data/tracts_ca.geojson` — clipped tract boundaries, written by `../data-pipeline/scripts/generate_clipped_tracts.py`.
-- A running scoring service at `http://localhost:8000` (default) — started with `uvicorn server:app` from `../data-pipeline/`.
-
-If the service isn't running, the map shows an error boundary with a hint to start it. If the tract GeoJSON is missing, the map renders empty.
-
-## What the app does
-
-- Reads `lib/library.json` for the cohort definitions and metadata.
-- Loads the tract GeoJSON on first paint.
-- POSTs each cohort definition to `POST /score` on the scoring service; the response carries tract-level scores plus summary figures. Responses are content-hash cached server-side, so refreshing is fast.
-- Renders each cohort as random dots inside the tracts where it concentrates. One dot represents about 10 people.
-- Sidebar lists the cohorts; click to toggle each on or off. Multiple cohorts can render simultaneously, each with its own color.
-- Mobile-responsive layout: sidebar slides in and out via a toggle button at narrow viewports.
-- Map is clipped to California's land area, so dots never fall in the ocean or the Bay.
-- OpenFreeMap positron basemap underneath the dots. City and place-name labels are layered above the dots so they remain readable.
-
-## Configurable knobs
-
-- `DOTS_PER_UNIT` in `components/MapView.tsx` controls dot density. Currently 10 (one dot ≈ 10 people). Lower = more dots = denser visual.
-- The zoom-radius interpolation expression in `components/MapView.tsx` controls dot size at each zoom level. Edit the array of `(zoom, radius)` pairs inside the `circle-radius` paint property.
-- `COLORS` in `lib/colors.ts` is the single source of truth for cohort colors. Edit one map there and the sidebar, dots, and mobile legend all update consistently.
-- `COHORT_API_BASE` in `lib/constants.ts` points the frontend at the scoring service URL.
-- Cohort definitions and trait vectors live in `lib/library.json`. Edit there and reload; the frontend re-posts to the service and the response renders.
-
-## File structure
+## Files
 
 ```
-app/
-  layout.tsx           Root layout
-  page.tsx             Main page (server component); fetches cohort scores
-  globals.css          Minimal styles
-components/
-  MapView.tsx          MapLibre map with dot density layer + legend
-  Sidebar.tsx          Cohort browser
-lib/
-  library.json         Cohort library (source of truth)
-  colors.ts            Cohort color palette
-  constants.ts         API base URL, color constants
-  types.ts             Shared types
-utils/
-  dotgen.ts            Random-point generation inside tract polygons (turf-based)
-public/
-  data/
-    tracts_ca.geojson  Written by data-pipeline/scripts/generate_clipped_tracts.py
+app/page.tsx             Loads the cohorts and renders the map
+app/layout.tsx           Page title and root layout
+app/globals.css          Styles
+components/MapView.tsx   Map, dots, legend and dot-size slider
+lib/library.json         Cohort definitions
+lib/constants.ts         Scoring service address
+lib/types.ts             Shared types
+utils/dotgen.ts          Random points inside tracts
+public/data/             Tract boundaries and one file per cohort
 ```
-
-## Methodology
-
-For the analytical layer (cohort definitions, scoring, placing people in tracts, limitations), see [METHODOLOGY.md](../METHODOLOGY.md) at the project root.

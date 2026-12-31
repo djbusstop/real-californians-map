@@ -1,6 +1,6 @@
 # Ideas for later
 
-Improvements that were looked into in December 2026 and put off. None is built. [METHODOLOGY.md](../METHODOLOGY.md) describes what is.
+None of these is built. [METHODOLOGY.md](../METHODOLOGY.md) describes what is.
 
 ## Group traits into themes
 
@@ -25,17 +25,17 @@ Improvements that were looked into in December 2026 and put off. None is built. 
 - Roth (2010), [Dot density maps](https://geography.wisc.edu/cartography/projects/publications/Roth_2010_EG.pdf): purely random dots can create false clusters; use other data to guide them.
 - Dmowska & Stepinski (2019), [the case against tract-based dot maps](https://mdpi.com/2076-0760/8/5/157).
 
-## Tried and not worth doing: telling the model how rural a tract is
+## Show margins of error
 
-The model misplaces California hillbillies more than most cohorts, because the Census publishes no tract table for lot size. We tried predicting homes on an acre or more from population density and adding that as another count, the way [Nagle et al. (2014)](https://pmc.ncbi.nlm.nih.gov/articles/PMC4109831/) add land cover.
+**Now.** Each cohort's total for a PUMA is a single number from the survey, and some rest on about ten surveyed people. [METHODOLOGY.md](../METHODOLOGY.md) gives the typical error, but nothing calculates it for each cohort and area. The map shows dots and no area counts, so there is nowhere to show one.
 
-Tested by hiding which area people live in, on areas the prediction had not seen. Share of California hillbillies put in the wrong area:
+**When.** Once the site shows counts for areas, or people can build their own cohorts.
 
-| | Wrong area |
-|---|---|
-| Now | 24.9% |
-| With density | 24.5% |
-| With the true number of homes on an acre or more | 12.6% |
-| Survey noise alone | about 11% |
+**Idea.** The survey file we already download has 80 extra sets of weights, made for this. Recount the cohort with each set, and the spread gives the margin. It changes no count and no dot. Two things to be careful about:
+- It covers PUMAs, counties and the state. A tract count is also uncertain because of where people are placed, which these weights do not measure.
+- Mark wide margins rather than drawing a "low" and a "high" map. Every area being at its low end at once is very unlikely, so such maps would exaggerate the doubt about the whole state.
 
-No other cohort changed. The model probably already picks up most of what density could tell it from propane and wood heating and mobile homes. Only real lot sizes would help, for example from county parcel records.
+**Literature**
+- Jurjevich et al. (2018), [Navigating statistical uncertainty](https://pdxscholar.library.pdx.edu/usp_fac/204): report margins of error or say that they are left out, and test differences before comparing places.
+- U.S. Census Bureau, [PUMS Accuracy of the Data](https://usa.ipums.org/usa/resources/codebooks/AccuracyPUMS_2019.pdf): the method, and why its result is a lower bound on the total error.
+- Whitworth et al. (2017), [Estimating uncertainty in spatial microsimulation](https://eprints.whiterose.ac.uk/id/eprint/101159/), and Moretti & Whitworth (2023), [a later method](https://strathprints.strath.ac.uk/78302): where to start for tract counts.

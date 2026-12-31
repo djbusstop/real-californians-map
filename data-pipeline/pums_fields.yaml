@@ -7,8 +7,8 @@
 #
 # SAME_SEX is the only derived field. It is computed in data_prep.fetch_pums
 # from RELSHIPP codes 23 (same-sex spouse) and 24 (same-sex unmarried partner)
-# and is not enumerated below. See METHODOLOGY.md "Field derivation policy"
-# for the derivation policy and academic basis.
+# and is not enumerated below. See METHODOLOGY.md "Same-sex households"
+# for what it means.
 
 # Dollar fields and the factor that converts each to 2023 dollars. These are
 # the full lists from the 2019-2023 PUMS User Guide, p. 17, so a dollar field
@@ -57,7 +57,7 @@ person_vars:
   - FOD1P       # primary field of degree
 
   # Language Spoken at Home
-  - LANP        # specific language at home (1200 Spanish, 2050 Vietnamese, etc.)
+  - LANP        # specific language at home (1200 Spanish, 1960 Vietnamese, etc.)
   - LANX        # speaks non-English at home (1 yes, 2 no)
   - ENG         # English proficiency (1 very well .. 4 not at all)
 
@@ -140,8 +140,8 @@ housing_vars:
   - HUPAC       # presence of any children under 18
   - HUPAOC      # presence of own children (categorical with age groups)
   - MULTG       # multigenerational household
-  - LNGI        # limited-English-speaking household
-  - PARTNER     # presence of unmarried partner (used to derive SAME_SEX)
+  - LNGI        # someone 14+ speaks only English or speaks it very well (1 yes, 2 no)
+  - PARTNER     # presence of unmarried partner
   - R65         # presence of persons 65+ in household (multigen / elder-care signal)
 
   # Structure / Built environment
@@ -172,7 +172,7 @@ housing_vars:
   - WIF         # workers in family
 
   # Computer and Internet Use
-  - BROADBND    # broadband subscription
+  - BROADBND    # cellular data plan (blank without paid internet access)
   - LAPTOP      # laptop or desktop in household
   - SMARTPHONE  # smartphone in household
 

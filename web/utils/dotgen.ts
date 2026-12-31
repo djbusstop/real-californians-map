@@ -6,7 +6,7 @@ import { point } from "@turf/helpers";
 type Position = [number, number];
 
 // Generate `n` random points uniformly distributed inside a Polygon or MultiPolygon.
-// Rejection sampling within the bounding box. For typical PUMA shapes this
+// Rejection sampling within the bounding box. For typical tract shapes this
 // accepts on the first or second roll, so the safety cap rarely kicks in.
 export function randomPointsInGeometry(
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon,
@@ -32,7 +32,7 @@ export function randomPointsInGeometry(
 }
 
 // Build a FeatureCollection of dots for a given subculture.
-// scores: { puma_code: { subculture_id: weighted_population } }
+// scores: { tract_geoid: { subculture_id: weighted_population } }
 // dotsPerUnit: how many score-units each dot represents. Larger = fewer dots.
 export function buildDotLayer(
   geojson: GeoJSON.FeatureCollection,

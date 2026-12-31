@@ -51,7 +51,7 @@ CONFIG = ROOT.parent / "web" / "lib" / "library.json"
 # are deliberately generous: a field in the YAML gets loaded into the parquet
 # eagerly so a POSTed cohort can reference it without forcing a rebuild.
 # Derived fields (currently only SAME_SEX) are computed in fetch_pums and are
-# not enumerated in the YAML; see METHODOLOGY.md "Field derivation policy".
+# not enumerated in the YAML; see METHODOLOGY.md "Same-sex households".
 _PUMS_FIELDS_YAML = ROOT / "pums_fields.yaml"
 with _PUMS_FIELDS_YAML.open() as _f:
     _CATALOG = yaml.safe_load(_f)
@@ -63,10 +63,8 @@ HOUSING_VARS: list[str] = list(_CATALOG["housing_vars"])
 # Direct CSV download from the Census FTP. The API endpoint had reliability issues
 # (intermittent 500s on small queries, can't pin down the cause), so we pull the
 # bulk CSVs once and parse locally. Much faster after the first run.
-# Using 5-year 2023 PUMS (covers 2019-2023, ~2M CA person records, ~5x the 1-year
-# sample). Larger downloads (~400MB person + ~120MB housing) and slower first-run
-# parquet generation, but dramatically lower per-PUMA sampling variance for narrow
-# cohorts under hard gates. The published tract tables are 5-year tables too.
+# The 5-year file covers 2019-2023, like the published tract tables: 1.85 million
+# California person records, about 365 MB to download.
 PUMS_PERSON_URL = "https://www2.census.gov/programs-surveys/acs/data/pums/2023/5-Year/csv_pca.zip"
 PUMS_HOUSING_URL = "https://www2.census.gov/programs-surveys/acs/data/pums/2023/5-Year/csv_hca.zip"
 
@@ -127,7 +125,7 @@ def _required_parquet_columns() -> set[str]:
     valid for the running system.
 
     The parquet must have every catalog field (PERSON_VARS + HOUSING_VARS),
-    the derived SAME_SEX flag (METHODOLOGY.md "Field derivation policy"),
+    the derived SAME_SEX flag (METHODOLOGY.md "Same-sex households"),
     and the join/group/weight plumbing. server.py's request validator builds its
     KNOWN_FIELDS set from PERSON_VARS + HOUSING_VARS + SAME_SEX, so a
     user-authored cohort that names any of those fields must find them

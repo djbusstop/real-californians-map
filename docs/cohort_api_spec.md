@@ -1,692 +1,25 @@
-# Cohort API Spec
+# Cohort API
 
-Data contract between the frontend chatbot/map and the FastAPI backend that
-scores user-defined cohorts against the existing Python pipeline.
+The scoring service (`data-pipeline/server.py`) takes a cohort definition and returns how many of its members are estimated to live in each California census tract. The method is in [METHODOLOGY.md](../METHODOLOGY.md).
 
-This document is the working spec. It describes the request and response
-schemas, how a cohort is defined, the raw statistical quantities returned
-in the response, calibration references from the existing cohort library,
-the diagnostic-to-prompt heuristics the chatbot uses to drive iteration,
-error states, and caching mechanics. Examples are included throughout.
+## 1. Endpoints
 
-The intended reader is anyone implementing either side of the boundary:
-the frontend developer wiring the chat UI to the API, the backend developer
-wrapping the pipeline as endpoints, and the prompt engineer encoding the
-chatbot's interpretive layer.
+| Endpoint | Purpose |
+|---|---|
+| `POST /score` | Score one cohort |
+| `GET /health` | Returns `{"status": "ok", "pums_records": 1853429}` once the service is ready |
 
-## Design principles
+Requests are accepted from any origin, without authentication.
 
-This spec is constrained by four principles, in order of priority:
+## 2. Request
 
-1. **Simple.** Few endpoints, few keys, no invented composite scores.
-2. **Flexible.** The same raw stats serve different interpretations
-   depending on the user's stated intent for the cohort.
-3. **Auditable.** Every quantity returned by the API is a well-defined
-   statistical measure with a citation or formula. No magic-number
-   thresholds bake editorial decisions into the schema.
-4. **Academically defensible.** The patterns of cohort behavior identified
-   so far (broadly distributed, demographically anchored, historically
-   clustered) are interpretive findings, not mechanical
-   classifications, and they are not a closed set. New patterns may emerge
-   as the library grows. They live in the LLM's prose, not in the API
-   contract. See section 4 of this document for the underlying paradigm.
-
-The most consequential implication: the API does not return a
-`cohort_type` enum, a `fit_quality` enum, or any other classified label.
-It returns raw statistical quantities. Classification happens in
-conversation between the LLM and the user, with the LLM anchored by
-calibration references from the existing cohort library (section 4).
-
----
-
-## 1. Overview
-
-### 1.1 What the endpoint does
-
-`POST /score` takes a cohort definition (the same structural shape as an
-entry in `web/lib/library.json`) and returns:
-
-1. An `id` (content-hash, used by the frontend as a layer key).
-2. The cohort's `name` (echoed from the request for caller convenience).
-3. `tract_scores` inline as a nested `{tract_geoid: {id: score}}` object
-   the frontend merges into the map's `scores` state.
-4. A `stats` object containing raw statistical quantities computed during
-   the pipeline run.
-
-### 1.2 Latency target
-
-Single-cohort runs should complete in under 60 seconds. The first run
-for a given content hash may sit near that ceiling; subsequent identical
-requests hit cache and return in under 200 ms.
-
-### 1.3 What lives where
-
-- **Frontend**: composes the request from the LLM's draft definition, POSTs to
-  the backend, receives the response, fetches the JSON file, merges the
-  scores into existing state, and adds the cohort to `selectedIds` so
-  the map renders it.
-- **Backend (FastAPI)**: validates the request, computes the content
-  hash, runs the pipeline for this one cohort, writes `response_<hash>.json` (the full response, including
-  inline tract_scores) to disk, returns the response.
-- **LLM (Anthropic API, called from backend)**: handles the conversation
-  with the user. Drafts the cohort definition. Asks the user early on which
-  cohort pattern (section 4) they imagine the group to exhibit, drawn
-  from the currently-named set; the user's answer lives in conversation
-  context. Receives the raw stats from `POST /score`, compares them
-  against calibration references and the user's stated expectation, and
-  composes the next
-  message.
-
----
-
-## 2. Request Schema
-
-### 2.1 Endpoint
-
-```
-POST /score
-Content-Type: application/json
-```
-
-### 2.2 Request body
-
-```json
-{
-  "name": "Crocs people",
-  "vibe": "comfortable shoes, don't @ me",
-  "threshold": 0.5,
-  "required": [
-    { "field": "AGEP", "op": "range", "value": [25, 65] }
-  ],
-  "optional": [
-    { "field": "TEN", "answers": [
-      { "op": "in", "value": [1, 2], "weight": 2 },
-      { "op": "eq", "value": 3, "weight": 0.5 }
-    ] },
-    { "field": "JWTRNS", "answers": [
-      { "op": "eq", "value": 11, "weight": 1 }
-    ] }
-  ],
-  "proxy_gap": "Crocs ownership is not a census variable. The cohort relies on adult age range, owner-occupied housing and working from home as weak structural proxies; the result will be intentionally broad."
-}
-```
-
-### 2.3 Field semantics
-
-| Field | Type | Required | Notes |
-|-------|------|----------|-------|
-| `name` | string | yes | Display name. Not used in scoring. |
-| `vibe` | string | yes | The editorial flavor line. Not used in scoring. Presentation only. |
-| `threshold` | float | no | Membership threshold τ in (0, 1]. Defaults to 0.5. |
-| `required` | array of conditions | yes | Who is eligible. At least one condition. |
-| `optional` | array of traits | no | What earns points. With none, everyone eligible is a member. |
-| `proxy_gap` | string | no | Documentation of what the data can and cannot capture. Stored, not used in scoring. |
-
-A cohort does not say where its members live. The service works that out for
-every household at once (METHODOLOGY.md, "Placing people in tracts"). Unknown
-keys are ignored. A definition in the older single-list shape (`vector`) is
-refused, because `required` is missing.
-
-Note the deliberate absence of any `cohort_type` field. The user's
-self-classification of cohort behavior lives in the chat conversation;
-the pipeline runs the same way regardless of the user's stated
-expectation. See section 4.
-
-### 2.4 Conditions and traits
-
-A **condition**, in `required`, is something a person must match:
-
-```json
-{ "field": "AGEP", "op": "range", "value": [25, 65] }
-```
-
-A **trait**, in `optional`, is a question about one field. Its `answers` each
-earn points:
-
-```json
-{ "field": "TEN", "answers": [
-  { "op": "in", "value": [1, 2], "weight": 2 },
-  { "op": "eq", "value": 3, "weight": 0.5 }
-] }
-```
-
-| Key | Type | Notes |
-|-------|------|-------|
-| `field` | string | PUMS field name. Must be in the known fields list (see section 5). Among the traits in `optional`, each field can appear only once. |
-| `op` | enum | One of `eq`, `in`, `range`, `gte`, `lte`, `occupation_soc_major`, `industry_naics`. See section 5.2. |
-| `value` | varies | Shape depends on `op`. See section 5.2. |
-| `answers` | array | At least one answer. A person who matches several earns only the highest weight. |
-| `weight` | float | The points an answer earns. Positive, conventionally 0.5 to 5. Conditions in `required` have none. |
-
-### 2.5 Hash inputs
-
-The `id` is derived as the first 12 hex characters of the SHA-256 hash
-of a canonical JSON serialization of:
-
-```
-{
-  "threshold": <float>,
-  "required": <conditions, normalized>,
-  "optional": <traits, normalized>
-}
-```
-
-`name`, `vibe`, and `proxy_gap` are not part of the hash. Two requests
-with identical computational inputs but different display text return
-the same `id` and share the cached `response_<hash>.json` file. The
-response echoes back the most recent `name` it has seen for a hash, but
-this metadata is descriptive only.
-
-Normalization rules for hashing:
-
-- The order of conditions, of traits, and of the answers within a trait does
-  not matter.
-- For `in`, `occupation_soc_major` and `industry_naics`, the values are sorted
-  and duplicates dropped. For `range`, order matters.
-- `weight` is rounded to two decimal places, and `threshold` to four.
-- A missing `threshold` counts as 0.5, and a missing `optional` as empty.
-
-This ensures cosmetic differences in request shape do not produce
-different cache keys.
-
----
-
-## 3. Response Schema
-
-### 3.1 Success response (200 OK)
-
-```json
-{
-  "id": "a1b2c3d4e5f6",
-  "name": "Crocs people",
-  "tract_scores": {
-    "06037103100": { "a1b2c3d4e5f6": 1247.3 },
-    "06037103200": { "a1b2c3d4e5f6": 982.1 }
-  },
-  "stats": {
-    "weighted_member_count": 287400,
-    "weighted_gate_pass": 312000,
-    "weighted_soft_total": 224600,
-    "mean_fit_per_member": 0.74,
-    "concentration_index": 0.42,
-    "n_pumas_nonzero": 268,
-    "n_pumas_total": 281
-  }
-}
-```
-
-The response is deliberately minimal: four top-level keys. `cache_status`
-and `elapsed_ms` are absent on purpose — the backend logs both for
-observability but doesn't surface them in the response body. Frontends
-that care about cache behavior can infer it from response time at the
-HTTP layer.
-
-### 3.2 Field semantics
-
-**Top-level**
-
-| Field | Type | Notes |
-|-------|------|-------|
-| `id` | string | Content hash, 12 hex characters. Use as the layer key on the frontend. Identical computational inputs always produce the same id. |
-| `name` | string | Display name, echoed from the request. The server stores the most recent name seen for a given id but the id itself does not depend on it. |
-| `tract_scores` | object | Nested `{tract_geoid: {id: score}}`. Same shape the batch pipeline emits so the frontend's existing multi-cohort merge handles it verbatim. Tracts with zero or undefined cohort presence are omitted. |
-| `stats` | object | Raw statistical quantities from the pipeline run. See 3.3. |
-
-### 3.3 stats object
-
-Every field is a raw statistical quantity with a defined formula or
-standard reference. There are no derived enums or composite scores.
-The LLM's system prompt instructs which fields are appropriate to
-surface in conversational prose (population count, qualitative
-descriptions of shape).
-
-| Field | Type | Definition | Reference |
-|-------|------|------------|-----------|
-| `weighted_member_count` | int | PWGTP-weighted count of PUMS records that meet every required condition and reach the threshold. The population estimate. | Survey-weighted total. |
-| `weighted_gate_pass` | int | PWGTP-weighted count of records that meet every required condition, whether or not they reach the threshold. | Same. |
-| `weighted_soft_total` | int | The eligible records' fit scores added up, PWGTP-weighted. | METHODOLOGY.md, "Other figures". |
-| `mean_fit_per_member` | float in [0, 1] | Average fit score of members: the points they earn as a share of the most the traits can give. | Project-defined diagnostic, METHODOLOGY.md, "Other figures". |
-| `concentration_index` | float in [0, 1] | Gini coefficient of the PUMA member counts. 0 = perfectly uniform across PUMAs, 1 = all weight in one PUMA. | Gini 1912; standard inequality measure. See section 6.1 for formula. |
-| `n_pumas_nonzero` | int | Count of PUMAs with at least one member. 281 total in CA. | |
-| `n_pumas_total` | int | 281 for CA. Included for reference. | |
-
-### 3.4 tract_scores shape
-
-The `tract_scores` value in the response is a nested object:
-
-```json
-{
-  "06037103100": { "a1b2c3d4e5f6": 1247.3 },
-  "06037103200": { "a1b2c3d4e5f6": 982.1 },
-  "06037103300": { "a1b2c3d4e5f6": 1411.8 }
-}
-```
-
-Outer keys are 11-character census tract GEOIDs. Inner objects have a
-single key: the cohort id. Values are the estimated number of
-members in the tract, rounded to one decimal place, float type.
-
-Tracts with zero or undefined cohort presence are omitted (rather than
-included with a zero value) to keep the payload small.
-
-### 3.5 Cache file lifecycle
-
-On a cache miss, the backend writes the full response (id, name,
-tract_scores, stats) to `cohort_cache/response_<hash>.json` so future
-identical requests can return without re-running the pipeline. Files
-persist indefinitely; the content-hash key makes accidental duplication
-impossible.
-
-A separate `cohorts_index.json` file may be maintained by the backend
-as a future gallery index, listing every cohort ever scored with its
-metadata. Not part of the `POST /score` contract but worth noting here.
-
----
-
-## 4. Patterns as Interpretive Frames
-
-### 4.0 The paradigm: calibration as finding
-
-The patterns of cohort behavior surfaced by this project (so far:
-broadly distributed, demographically anchored, historically clustered)
-are **findings about the relationship between the cohort's editorial
-intent and the demographic record**, not pre-defined classifications.
-They are derived from the statistical signatures of authentically
-authored cohorts; they are not designed first and then matched against
-cohorts.
-
-This is the project's **calibration-as-finding paradigm**: the LLM's
-interpretive vocabulary grows out of the cohort library, not out of
-analytic ambition. Three implications follow:
-
-1. **The currently named patterns are not a closed set.** As new
-   editorial cohorts are authored, the library may reveal additional
-   patterns, or refine the boundaries between existing ones. The
-   pipeline does not assume the count is three.
-2. **No cohort exists solely to populate a pattern slot.** Every
-   cohort in the library is a positioned editorial contribution. The
-   calibration value of a cohort is a side effect of its editorial
-   authorship, never the reason for it.
-3. **The calibration table is a living artifact.** It regenerates
-   from the latest batch run and reflects whatever the library
-   currently contains.
-
-This commitment shapes the API contract. The API does not return a
-`cohort_type` enum because the same raw stats can support different
-interpretive conclusions depending on what the cohort author imagined.
-Pre-defining thresholds for the patterns would treat the figures as
-mechanical pass/fail rather than as evidence to be interpreted.
-
-### 4.1 How patterns appear in the conversation
-
-The LLM asks the user early in the chat which of the currently-named
-patterns they imagine the cohort to exhibit, or whether they expect a
-pattern not yet named in the library. The user's answer is stored in
-conversation context, not sent to the backend. After the pipeline
-returns raw stats, the LLM applies the calibration references in
-section 4.2 and the user's stated expectation to compose its next
-message.
-
-When the user is uncertain ("not sure" / "no opinion"), the LLM falls
-back to descriptive language anchored against the calibration
-references without invoking the user's expectation.
-
-### 4.2 Calibration references from the existing cohort library
-
-The LLM's system prompt should include the table below. These are
-real cohort outputs from prior pipeline runs that ship with the
-project, used as anchors for qualitative interpretation. The table
-should be regenerated whenever the cohort library or the pipeline
-changes; values are not constants of the universe.
-
-| Existing cohort | weighted_member_count | concentration_index | n_pumas_nonzero |
-|-----------------|-----------------------|---------------------|-----------------|
-| divorced_wine_moms | 303,877 | 0.24 | 281 |
-| crumbl_cookie_couple | 463,489 | 0.30 | 281 |
-| bilingual_baddie | 513,452 | 0.35 | 281 |
-| crazy_person | 119,215 | 0.37 | 281 |
-| married_gays | 196,310 | 0.38 | 281 |
-| moneybags | 49,607 | 0.49 | 267 |
-| queer_leftist | 169,561 | 0.64 | 272 |
-| hill_people | 147,013 | 0.68 | 274 |
-
-These are the December 2026 values from the `stats` of each file in
-`web/public/data/cohorts/`. The table is not a normative grid but a
-reading of where the existing library sits. Small cohorts score higher
-partly because few surveyed members spread unevenly by chance.
-
-### 4.3 What the LLM does with these references
-
-The LLM uses the calibration references to *describe* a new cohort's
-stats in plain language, then *compare* that description to the user's
-stated expectation. Some illustrative readings, expressed in natural
-language rather than threshold rules:
-
-- "This cohort is about as concentrated as hill_people and
-  queer_leftist, the two most clustered in the library."
-- "This cohort is spread about as evenly as crumbl_cookie_couple. If you
-  pictured it clustered in a few places, the traits may be too common."
-
-The chatbot prose never asserts that a cohort *is* a member of a named
-pattern. It describes where the stats sit relative to existing anchors
-and asks the user whether the result matches their picture. This
-keeps the user's own picture as the test of whether the cohort is right. It also leaves room for the chatbot to
-recognize when a cohort sits outside the currently-named patterns:
-that recognition is data the next library revision can act on.
-
----
-
-## 5. Fields, Operators and Scoring
-
-### 5.1 Known fields
-
-A `field` must be one of the loaded PUMS
-variables. The current set is documented in `docs/fields.md`. Backend
-validation rejects unknown fields with a 422 error (see section 8).
-
-Key field categories:
-
-- **Person-level** (PERSON_VARS): AGEP, SEX, MAR, ESR, ESP, OCCP, INDP,
-  COW, RELSHIPP, RAC1P, HISP, NATIVITY, LANX, LANP, ENG, SCHL, SCH,
-  PINCP, WAGP, WKHP, WKL, POVPIP, DIS, DREM, DPHY, DEAR, DEYE, DOUT,
-  DDRS, PUBCOV, HINS1, SSP, SSIP, PAP, MIG, FER, MIL, JWTRNS, plus
-  derived SAME_SEX.
-- **Household-level** (HOUSING_VARS): TEN, HHT, HHL, MV, VEH, HINCP,
-  BDSP, BLD, VALP, HFL, YRBLT, ACR, AGS, TEL, BROADBND, PLM, LAPTOP,
-  FS, PARTNER, MULTG, HUPAOC, HHLDRRAC1P.
-
-Household-level fields are inherited onto person records via SERIALNO
-join during PUMS load, so they can be used in any condition or trait.
-
-### 5.2 Operators
-
-| Op | Value shape | Semantics | Example |
-|----|-------------|-----------|---------|
-| `eq` | scalar int or string | Field equals value | `{ "op": "eq", "value": 1 }` |
-| `in` | array of scalars | Field is one of the listed values | `{ "op": "in", "value": [1, 2, 3] }` |
-| `range` | 2-element array `[min, max]` | Inclusive numeric range | `{ "op": "range", "value": [25, 65] }` |
-| `gte` | scalar number | Field is greater than or equal | `{ "op": "gte", "value": 80000 }` |
-| `lte` | scalar number | Field is less than or equal | `{ "op": "lte", "value": 17 }` |
-| `occupation_soc_major` | array of SOC major-group codes (int) | OCCP belongs to one of these SOC majors (computed via SOC mapping) | `{ "op": "occupation_soc_major", "value": [27, 25] }` |
-| `industry_naics` | array of NAICS sector codes (int) | INDP belongs to one of these sectors. Supported: 11, 51, 54, 61, 62, 71, 72 | `{ "op": "industry_naics", "value": [51, 54, 61] }` |
-
-For `range`, the values are inclusive on both ends. For `gte` and
-`lte`, inclusive. Records with missing or NA values for the named
-field match nothing: a required condition excludes them, and an optional trait
-earns them no points.
-
-### 5.3 Required and optional
-
-A record is **eligible** if it meets every condition in `required`. These earn
-no points.
-
-For each trait in `optional`, an eligible record earns the highest weight among
-the answers it matches, or nothing. Its **fit score** is the points earned
-divided by the sum of each trait's highest weight, so it lies in [0, 1].
-
-A record is a **member** if it is eligible and its fit score is at or above
-`threshold`. If `optional` is empty, every eligible record is a member. The
-sources for this rule are in METHODOLOGY.md, "Scoring".
-
-### 5.4 Validation rules
-
-The backend rejects requests where:
-
-- `required` is missing or empty (HTTP 422, code `no_required_gate`). Without a
-  required condition nearly everyone would be eligible.
-- A field appears in more than one trait in `optional` (HTTP 422, code
-  `repeated_field`). Its points would count twice, though a person gives one
-  answer. Put the answers in one trait instead.
-- A trait has no `answers`, or an answer has no positive `weight` (HTTP 422).
-- Any `field` is not in the known fields list (HTTP 422).
-- Any `op` is not in the operators list (HTTP 422).
-- The `value` for `occupation_soc_major` or `industry_naics` is not a list of
-  supported groups (HTTP 422). Other operators' values are not checked.
-- `threshold` is outside (0, 1] (HTTP 422).
-
----
-
-## 6. Stats Derivations
-
-This section gives the formulas for the two stats that are not standard
-out-of-the-box statistical quantities. Everything else in the `stats`
-object is a weighted sum or a count.
-
-### 6.1 concentration_index (Gini coefficient)
-
-Computed on the survey-weighted member count of each PUMA. Formula (Gini 1912; standard expression):
-
-```
-Sort PUMA estimates x_1, ..., x_n in ascending order.
-G = (2 * Σ_{i=1..n} (i * x_i)) / (n * Σ_{i=1..n} x_i) - (n + 1) / n
-```
-
-Range: 0 (uniform across all 281 PUMAs) to slightly under 1 (all
-weight in one PUMA). If all PUMA estimates are zero or all equal,
-return 0.
-
-The Gini was chosen because it is a single number with a well-known
-interpretation, has been the workhorse inequality measure in spatial
-and economic distribution analysis for over a century, and its range
-is bounded. Alternatives considered: Theil index (decomposable but
-less intuitive), HHI (sensitive to count of bins), top-decile share
-(simpler but ignores the full distribution). Gini was selected for
-interpretability.
-
-### 6.2 mean_fit_per_member
-
-```
-mean_fit_per_member = Σ (fit × member × PWGTP) / Σ (member × PWGTP)
-```
-
-The average member's fit score. Closer to 1 means members match nearly every
-trait; closer to `threshold` means
-members barely qualify.
-
----
-
-## 7. Diagnostic-to-Prompt Heuristics
-
-The chatbot reads the response and decides what to say next. The
-guidance below is a heuristic checklist, not a deterministic rule
-table. The LLM applies it with the user's stated expectation (held in
-chat context) and the calibration references from section 4.2 as the
-interpretive substrate.
-
-The four operating modes the chatbot should be capable of:
-
-### 7.1 Acknowledge and step back
-
-If no diagnostic raises a concern, the chatbot acknowledges and waits.
-
-> Built. About 287,000 Californians match this cohort. The dots are now
-> on the map. Want to tighten anything?
-
-The chatbot does not narrate technical stats unless asked. This is the
-common case for cohorts that produce a reasonable population count and
-a spread in the same ballpark as existing library cohorts.
-
-### 7.2 Size-driven prompts
-
-The LLM should propose a tightening or loosening question when the
-weighted member count is outside the comfortable middle range.
-Reference points for "comfortable middle":
-
-- Below 5,000: probably an over-gated cohort; surface the rarity.
-- Below 50,000: small cohort; ask whether smallness is the intent.
-- Above 5,000,000: large slice of California; ask whether a tightening
-  gate would help.
-- Above 12,000,000: most of California's adult population; almost
-  certainly needs a gate.
-
-Calibration anchor: existing cohorts range from approximately 50,000
-(moneybags) to 500,000 (bilingual_baddie).
-
-Example phrasing:
-
-> Only about 31,000 people match. Want to loosen something, or is this
-> meant to be a small group?
-
-### 7.3 Concentration-driven prompts (the calibration loop)
-
-When the cohort's `concentration_index` sits clearly outside the range
-the user's stated expectation predicts, surface the mismatch as a
-calibrative question, never as a correction.
-
-Reference: existing cohorts' `concentration_index` ranges from
-approximately 0.24 (divorced_wine_moms) to 0.68 (hill_people).
-"Pretty broadly spread" reads as < 0.35 in this library; "pretty tightly
-clustered" as > 0.55.
-
-Example phrasing when a user said "broadly distributed" but the cohort
-came out tightly concentrated:
-
-> These cluster more than I'd expect for a broadly distributed cohort.
-> The map looks more like the hill_people pattern. Does that match the
-> picture in your head, or do you want to broaden?
-
-Example for the inverse direction:
-
-> Pretty spread out for an anchored cohort. Want to add an anchor: an
-> age range, an occupation, a region?
-
-### 7.5 Trigger composition and priority
-
-The LLM evaluates all four operating modes against the response and
-composes one prompt per turn using the most informative trigger. If
-multiple concerns are real, the order of priority is:
-
-1. Extreme size (under 5,000 or over 12 million is louder than anything else).
-2. Fit mismatch with user's stated pattern.
-3. Concentration mismatch with user's stated pattern.
-4. Moderate size signals.
-
-When the user is uncertain about the cohort pattern, the LLM does not
-fire mismatch triggers; it offers a descriptive reading of the stats
-anchored against the calibration table and asks the user what they
-make of it.
-
----
-
-## 8. Error States
-
-### 8.1 4xx validation errors
-
-Returned synchronously before any pipeline work. Body shape:
-
-```json
-{
-  "error": "validation_error",
-  "code": "unknown_field",
-  "message": "Field 'AGPE' is not in the known PUMS fields list.",
-  "field_path": "required[2].field"
-}
-```
-
-Error codes:
-
-| HTTP | Code | Trigger |
-|------|------|---------|
-| 422 | `unknown_field` | A condition or trait names a field not in known fields. |
-| 422 | `unknown_op` | A condition or answer uses an unsupported operator. |
-| 422 | `bad_value_shape` | The `value` is not a list of occupation or industry groups the operator supports. |
-| 422 | `no_required_gate` | `required` is missing or empty. |
-| 422 | `repeated_field` | A field appears in more than one trait in `optional`. |
-| 422 | `bad_threshold` | Threshold is outside (0, 1]. |
-| 422 | `validation_error` | Anything else, such as a missing `weight`. |
-
-The `message` field is human-readable and may be surfaced by the LLM
-to the user. The `code` field is machine-readable for client-side
-handling.
-
-### 8.2 5xx runtime errors
-
-Returned after partial pipeline execution.
-
-| HTTP | Code | Trigger | Cacheable? |
-|------|------|---------|------------|
-| 500 | `pipeline_failure` | Unhandled exception during scoring. | No |
-| 504 | `pipeline_timeout` | Pipeline exceeded 90 seconds wall-clock. | No |
-
-### 8.3 Special case: zero members
-
-A request that validates cleanly but yields zero cohort members
-returns HTTP 200 with `weighted_member_count: 0`. The chatbot
-recognizes this case from the size guidance in section 7.2 and prompts
-for a loosening. This is not an error; it is a real and useful
-signal.
-
-In this case, `concentration_index` is set to 0 by convention (since
-an empty cohort has nothing to distribute).
-
----
-
-## 9. Caching Mechanics
-
-### 9.1 Cache layers
-
-Three things are kept on the backend:
-
-1. **Cohort result cache** (disk). Key: content hash of cohort
-   definition. Value: a single `response_<hash>.json` file holding the
-   full response (id, name, tract_scores, stats). On cache hit, the
-   backend reads the file and returns its contents verbatim. No
-   pipeline work.
-
-2. **Household shares** (in process). Each surveyed household's share in
-   every tract of its PUMA. Worked out once at startup and used for every
-   cohort. The published tables behind them are cached on disk.
-
-3. **PUMS parquet** (in-process pandas DataFrame). Loaded once at
-   service startup. Never evicted while the process is alive.
-
-### 9.2 Cache hit behavior
-
-When a content hash matches an existing cohort, the backend reads the
-stored response file and returns its contents directly. Cache lookups
-typically complete in under 50 ms. The response body is byte-identical
-to the original miss response; clients cannot distinguish hit from
-miss by inspecting the payload (the backend logs hit/miss internally
-for observability).
-
-### 9.3 Cache invalidation
-
-The cohort result cache is content-addressable; there is no need to
-invalidate. If the pipeline code changes (new methodology, bug fix),
-the operator runs a manual invalidation script that clears all cached
-files and forces recomputation on next request. This is rare.
-
-### 9.4 Disk usage
-
-Each `response_<hash>.json` file is approximately 50-200 KB for a
-typical cohort. At 1000 unique cohorts, disk usage is roughly 100 MB.
-No practical concern.
-
----
-
-## 10. Examples
-
-### 10.1 Minimal valid cohort
-
-```json
-{
-  "name": "Adults",
-  "vibe": "you are an adult",
-  "required": [
-    { "field": "AGEP", "op": "gte", "value": 18 }
-  ]
-}
-```
-
-Produces a cohort of roughly 30 million weighted members. The chatbot
-fires the over-12-million size signal and asks the user to add a gate.
-
-### 10.2 Identity cohort
+### 2.1 Example
 
 ```json
 {
   "name": "Bus driver",
   "vibe": "drives the bus. takes the bus home.",
+  "threshold": 0.5,
   "required": [
     { "field": "AGEP", "op": "range", "value": [22, 65] },
     { "field": "OCCP", "op": "occupation_soc_major", "value": [53] },
@@ -702,27 +35,126 @@ fires the over-12-million size signal and asks the user to add a gate.
       { "op": "in", "value": [2, 3, 4, 5, 6], "weight": 0.5 }
     ] }
   ],
-  "proxy_gap": "The occupation group is all of transportation and material moving, not only bus drivers. Renting, having few cars and taking transit to work stand in for riding the bus off duty."
+  "proxy_gap": "The occupation group is all of transportation and material moving, not only bus drivers."
 }
 ```
 
-The LLM would compare the resulting stats against the calibration
-references.
+### 2.2 Body
 
-### 10.3 Validation failure
+| Key | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | string | yes | Display name |
+| `vibe` | string | yes | Short description |
+| `required` | list of conditions | yes | Who is eligible. At least one |
+| `optional` | list of traits | no | What earns points. Without any, everyone eligible is a member |
+| `threshold` | number | no | Share of the available points a member must earn, above 0 and up to 1. Default 0.5 |
+| `proxy_gap` | string | no | What the census cannot show about the cohort |
 
-Request:
+Only `required`, `optional` and `threshold` affect the result. Other keys are ignored.
+
+### 2.3 How a person is scored
+
+A person is **eligible** if they meet every condition in `required`. For each trait in `optional`, they earn the weight of their best matching answer, or nothing. Their **fit** is the points earned divided by the sum of each trait's highest weight. An eligible person whose fit is at least `threshold` is a **member**. The sources for this rule are in METHODOLOGY.md, "Scoring".
+
+### 2.4 Conditions and traits
+
+A **condition** has a `field`, an `op` and a `value`:
+
+```json
+{ "field": "AGEP", "op": "range", "value": [25, 65] }
+```
+
+A **trait** has a `field` and one or more `answers`, each with an `op`, a `value` and a positive `weight`:
+
+```json
+{ "field": "TEN", "answers": [
+  { "op": "in", "value": [1, 2], "weight": 2 },
+  { "op": "eq", "value": 3, "weight": 0.5 }
+] }
+```
+
+Each field can appear in only one trait. It can also appear in `required`. The fields are listed in [fields.md](fields.md).
+
+| `op` | `value` | Matches when the field |
+|---|---|---|
+| `eq` | a value | equals it |
+| `in` | list of values | is one of them |
+| `range` | `[low, high]` | is between them, both included |
+| `gte` | number | is at least that |
+| `lte` | number | is at most that |
+| `occupation_soc_major` | list of SOC major groups | is an occupation in one of them (`OCCP`) |
+| `industry_naics` | list of NAICS sectors | is an industry in one of them (`INDP`) |
+
+A blank field matches nothing. The occupation groups and industry sectors are listed in [fields.md](fields.md#work-and-commuting).
+
+### 2.5 The cohort ID
+
+The ID is the first 12 characters of the SHA-256 hash of `threshold`, `required` and `optional`. These differences do not change it:
+
+- the order of conditions, traits, or answers within a trait
+- the order of values, or repeated values, in `in`, `occupation_soc_major` and `industry_naics`
+- weights that are equal to two decimals, and thresholds that are equal to four
+- leaving out `threshold` instead of giving 0.5, or `optional` instead of an empty list
+
+## 3. Response
+
+### 3.1 Example
+
 ```json
 {
-  "name": "Bad cohort",
-  "vibe": "...",
-  "required": [
-    { "field": "AGPE", "op": "gte", "value": 18 }
-  ]
+  "id": "8f0841811cfe",
+  "name": "Bus driver",
+  "tract_scores": {
+    "06001420100": { "8f0841811cfe": 4.6 },
+    "06001420200": { "8f0841811cfe": 7.5 }
+  },
+  "stats": {
+    "weighted_member_count": 185904,
+    "weighted_gate_pass": 1160959,
+    "weighted_soft_total": 283658,
+    "mean_fit_per_member": 0.6571,
+    "concentration_index": 0.399,
+    "n_pumas_nonzero": 281,
+    "n_pumas_total": 281
+  }
 }
 ```
 
-Response (HTTP 422):
+### 3.2 Keys
+
+| Key | Meaning |
+|---|---|
+| `id` | The cohort ID (section 2.5) |
+| `name` | The name sent the first time this definition was scored |
+| `tract_scores` | Estimated members in each tract, to one decimal, by 11-digit tract code and cohort ID. Tracts that round to zero are left out |
+| `stats` | Summary figures |
+
+### 3.3 Summary figures
+
+Every figure counts people using the survey's person weights (`PWGTP`).
+
+| Key | Meaning |
+|---|---|
+| `weighted_member_count` | Members |
+| `weighted_gate_pass` | Eligible people |
+| `weighted_soft_total` | The fit scores of eligible people, added up |
+| `mean_fit_per_member` | Average fit of members, from 0 to 1 |
+| `concentration_index` | Gini coefficient of the members in each PUMA (Gini 1912): 0 when every PUMA has the same number, close to 1 when one PUMA has them all |
+| `n_pumas_nonzero` | PUMAs with at least one member |
+| `n_pumas_total` | PUMAs in California, 281 |
+
+With PUMA counts `x_1 ≤ … ≤ x_n`, the Gini coefficient is
+
+```
+G = 2 · Σ_i (i · x_i) / (n · Σ_i x_i) − (n + 1) / n
+```
+
+A cohort with no members returns zero for every figure except `n_pumas_total`, and no tracts.
+
+## 4. Errors
+
+An invalid definition returns HTTP 422:
+
 ```json
 {
   "error": "validation_error",
@@ -732,54 +164,24 @@ Response (HTTP 422):
 }
 ```
 
-### 10.4 Cache hit
+Only the first problem is reported.
 
-A second POST with the same computational inputs (different `name` or
-`vibe` is allowed) returns the cached response verbatim. The body is
-byte-identical to the original miss response; only the HTTP-level
-timing reveals the hit.
+| `code` | Cause |
+|---|---|
+| `no_required_gate` | `required` is missing or empty |
+| `unknown_field` | A field is not loaded |
+| `unknown_op` | An operator is not in the table above |
+| `bad_value_shape` | The value is not a list of supported occupation groups or industry sectors |
+| `repeated_field` | A field is in more than one trait |
+| `bad_threshold` | The threshold is not above 0 and up to 1 |
+| `validation_error` | Anything else, such as a missing or non-positive weight |
 
-```json
-{
-  "id": "a1b2c3d4e5f6",
-  "name": "Crocs people",
-  "tract_scores": { /* same as the cached miss response */ },
-  "stats":        { /* same as the cached miss response */ }
-}
-```
+The values given to the other operators are not checked. A failure while scoring returns HTTP 500.
 
----
+## 5. Saved results
 
-## 11. Open questions
+Each response is saved as `data-pipeline/cohort_cache/response_<id>.json`, about 350 KB, and returned the next time the same definition is sent. Results are not cleared automatically: delete the folder after changing the data, the code or `tract_tables.yaml`.
 
-Deferred until the schema is in use.
+## Reference
 
-1. **Authentication.** None proposed for v1. If abuse appears, add a
-   rate-limit per IP and a per-session API key.
-2. **Cohort editing.** Currently every edit creates a new id (different
-   hash). Should there be a notion of "this cohort is a revision of
-   that one" for the gallery? Probably yes, via a separate `parent_id`
-   field that does not affect the hash.
-3. **Sharing.** A cohort's full response is keyed by hash and could be
-   exposed at `GET /score/<hash>` for shareable links. Is the underlying
-   cohort definition also publicly readable via the
-   gallery? Almost certainly yes for an artistic tool, but worth
-   confirming.
-4. **Multi-cohort comparison.** Should `POST /score` support a batch
-   mode for the chatbot to compute several variations at once during
-   iteration? Possible v2 feature.
-5. **Calibration table refresh.** Section 4.2's table is a snapshot.
-   How and when does it regenerate when the library or pipeline
-   changes? Probably emit it as a build artifact alongside
-   `tract_scores.json` on every full batch run.
-
----
-
-## 12. References
-
-- Census Bureau. *Understanding and Using American Community Survey
-  Data: What All Data Users Need to Know*. U.S. Census Bureau, 2020.
-- Gini, C. *Variabilità e mutabilità*. Bologna: C. Cuppini, 1912.
-- Nagle, N. N., Buttenfield, B. P., Leyk, S., and Spielman, S.
-  "Dasymetric Modeling and Uncertainty." *Annals of the Association of
-  American Geographers*, 104(1):80–95, 2014.
+- Gini, C. (1912). *Variabilità e mutabilità*. Bologna: C. Cuppini.

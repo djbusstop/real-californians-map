@@ -43,10 +43,10 @@ from service import (
 # Config
 # ---------------------------------------------------------------------------
 
-# Cache directory for cohort responses. Content-hash keyed, so no
-# invalidation is needed; files live indefinitely. One file per cohort
-# (``response_<hash>.json``) holds the full response including inline
-# tract_scores. Roughly 50-200KB per file; ~100MB at 1000 unique cohorts.
+# Cache directory for cohort responses. One file per cohort
+# definition (``response_<hash>.json``) holds the full response, about 350 KB.
+# The name depends only on the definition: delete the folder after changing the
+# data, the code or tract_tables.yaml.
 COHORT_CACHE_DIR = Path(__file__).parent / "cohort_cache"
 
 # Known PUMS fields. The set is sourced from data_prep.PERSON_VARS +
@@ -322,7 +322,7 @@ def score(req: CohortRequest, request: Request) -> CohortResponse:
 
 
 # ---------------------------------------------------------------------------
-# Custom validation error response (matches spec §8.1 body shape)
+# Custom validation error response (matches spec §4 body shape)
 # ---------------------------------------------------------------------------
 
 
@@ -399,7 +399,7 @@ def _format_loc(loc: tuple) -> str | None:
 
 def _classify_builtin_error_code(err_type: str, field_path: str | None) -> str:
     """Map Pydantic's built-in error types to spec error codes
-    (cohort_api_spec.md §8.1). Used only when the failure did not come
+    (cohort_api_spec.md §4). Used only when the failure did not come
     from one of our PydanticCustomError validators."""
     # Field-path-specific mappings first.
     if field_path == "threshold":

@@ -122,7 +122,7 @@
         {"op": "gte", "value": 2, "weight": 0.5}
       ]}
     ],
-    "proxy_gap": "\"Leftist\" and \"queer\" are both inferred, not measured. SAME_SEX = 1\n(heavy soft) catches partnered queer records; the lifestyle bundle\n(creative or social-service occupation, no-car-urban-renter, part-time-\nbonused, DREM, nonfamily household, college enrolment) catches single\nLGBTQ records and lifestyle-aligned leftist allies. Cultural performance,\npolitics, and religion are not capturable in PUMS. The DREM weight\nencodes the LGBTQ minority-stress correlation (Meyer 2003) but is\nbroader than psychiatric diagnosis. The CA non-white-identity weight\nis the single documented exception to the no-race-gating principle\n(see METHODOLOGY)."
+    "proxy_gap": "\"Queer\" and \"leftist\" are both inferred. The survey records same-sex couples but not sexual orientation or gender\nidentity, and nothing about politics. Living in a same-sex couple's household earns the most points. The rest come\nfrom work, housing, transit, income and marital status, so straight people with the same way of life can be counted.\nDifficulty concentrating, remembering or deciding (DREM) stands in for minority stress (Meyer 2003,\nhttps://doi.org/10.1037/0033-2909.129.5.674), but it covers much more than that. This is the only cohort that uses\nrace or ethnicity: not being white earns 1 point and being Hispanic 0.5, out of 53.5."
   },
   {
     "id": "crumbl_cookie_couple",
@@ -185,7 +185,7 @@
         {"op": "eq", "value": 1, "weight": 0.5}
       ]}
     ],
-    "proxy_gap": "Captures young married new-homeowner suburban couples doing the standard W2-and-mortgage life.\nDoesn't capture Taylor Swift fandom, golf habits, religious affiliation, or any of the other\ncultural details. The visible map is \"demographically boring\" and that IS the archetype."
+    "proxy_gap": "Taylor Swift fandom, golf and religion are not in the census. Neither is being newlywed, which nothing in the\ndefinition measures. Renters are counted as well as homeowners, though having a mortgage earns points."
   },
   {
     "id": "divorced_wine_moms",
@@ -314,7 +314,7 @@
         {"op": "range", "value": [20000, 65000], "weight": 1.5}
       ]}
     ],
-    "proxy_gap": "\"Thicc\" is not a census variable. Otherwise: bilingual + young + female + single + lives-with-\nfamily + service/healthcare/personal-care/sales work + lower-middle income captures the demographic\nshape. The aesthetic and cultural flavor (social media presence, style, body type) is unmeasurable."
+    "proxy_gap": "\"Thicc\" is not a census variable, and neither are style or social media presence. The language can be any language\nother than English."
   },
   {
     "id": "hill_people",
@@ -410,7 +410,7 @@
         {"op": "eq", "value": 1, "weight": 1}
       ]}
     ],
-    "proxy_gap": "Captures the structural fingerprint: rural older marginally-housed folks living on Social\nSecurity/SSI in old trailers with wood-or-propane heat. Doesn't capture toothlessness\ndirectly (no dental data in census), and doesn't distinguish \"hill people\" from any rural\npoor cohort — for that we'd want geographic gating, which we deliberately avoid."
+    "proxy_gap": "There is no dental data in the census, and nothing about guns, drugs or politics. The definition finds poor, older\nor disabled people without college on an acre or more, so it can't tell a hillbilly from anyone else in the rural\npoor."
   },
   {
     "id": "crazy_person",
@@ -494,7 +494,7 @@
         {"op": "eq", "value": 1, "weight": 1.5}
       ]}
     ],
-    "proxy_gap": "Aimed at the severe-untreated-mental-illness archetype. DREM (cognitive\n/ mental-health difficulty) is the heaviest soft signal at weight 5;\nthe structural gate is DIS=1 + PUBCOV=1 + age 25-55. The \"stinks like\npiss\" detail is proxied by PLM=2 (incomplete plumbing — no shower /\nno toilet); the unhoused / sheltered subset is captured by RELSHIPP=38\n(noninstitutionalized group quarters) and TEN=4 (occupied without\npayment). PUMS does not reach the entirely unsheltered population.\nAddiction, psychiatric diagnosis, criminal-justice involvement, and\nyelling-in-public are unmeasurable. Geography expected: Tenderloin and\nMission (SF), Skid Row and parts of Hollywood (LA), East Oakland,\ncentral San Diego, downtown Sacramento, plus the working-class non-\nmajor cities (Stockton, Modesto, Bakersfield, Fresno, San Bernardino)."
+    "proxy_gap": "The survey does not ask about psychiatric diagnosis, addiction, arrests or yelling in public. Difficulty\nconcentrating, remembering or deciding (DREM) stands in for mental illness, but it also covers brain injury and\ndementia. \"Stinks like piss\" is a home without hot and cold running water and a bath or shower (PLM). Noninstitutional\ngroup quarters (RELSHIPP 38) include shelters, but also dormitories and group homes. People sleeping outside are\nmostly missed."
   },
   {
     "id": "married_gays",
