@@ -5,8 +5,6 @@ import maplibregl, { Map as MlMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Cohort } from "@/lib/types";
 import { buildDotLayer } from "@/utils/dotgen";
-import { AUTHORED_COHORT_COLOR } from "@/lib/constants";
-import CustomCohorts from "./CustomCohorts";
 
 interface Props {
   cohorts: Cohort[];
@@ -311,9 +309,8 @@ export default function MapView({ cohorts }: Props) {
   }, [dotScale, mapReady]);
 
   // Rebuild the color match expression if the cohort set changes
-  // (library updated or chat-authored cohort arrived / cleared). The
-  // map is already initialized so we just setPaintProperty rather
-  // than rebuilding the layer.
+  // or a legend row is toggled. The map is already initialized so we
+  // just setPaintProperty rather than rebuilding the layer.
   useEffect(() => {
     if (!mapReady) return;
     const map = mapRef.current;
@@ -424,7 +421,7 @@ export default function MapView({ cohorts }: Props) {
       >
         <div
           style={{
-            // Match the bottom-left info bar and cohort builder button:
+            // Match the bottom-left info bar:
             // monospace 11px, light-gray translucent background, thin
             // border, no shadow.
             background: "rgba(255,255,255,0.85)",

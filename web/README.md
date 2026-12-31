@@ -27,7 +27,6 @@ If the service isn't running, the map shows an error boundary with a hint to sta
 - POSTs each cohort definition to `POST /score` on the scoring service; the response carries tract-level scores plus the model's raw statistical diagnostics. Responses are content-hash cached server-side, so refreshing is fast.
 - Renders each cohort as random dots inside the tracts where it concentrates. One dot represents about 20 weighted cohort-equivalent people.
 - Sidebar lists the cohorts; click to toggle each on or off. Multiple cohorts can render simultaneously, each with its own color.
-- "+ new cohort" opens a builder modal where users can author an ad-hoc cohort. The modal posts to the same `/score` endpoint and renders the result on the map alongside the named cohorts.
 - Mobile-responsive layout: sidebar slides in and out via a toggle button at narrow viewports.
 - Map is clipped to California's land area, so dots never fall in the ocean or the Bay.
 - OpenFreeMap positron basemap underneath the dots. City and place-name labels are layered above the dots so they remain readable.
@@ -49,7 +48,6 @@ app/
   globals.css          Minimal styles
 components/
   MapView.tsx          MapLibre map with dot density layer + legend
-  CohortBuilder.tsx    Modal form for authoring ad-hoc cohorts
   Sidebar.tsx          Cohort browser
 lib/
   library.json         Cohort library (source of truth)

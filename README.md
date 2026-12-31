@@ -8,7 +8,7 @@ The project has two layers: an editorial layer (the subculture definitions, whic
 
 `data-pipeline/` is a Python service. `data_prep.py` builds the PUMS parquet artifact once; `server.py` runs a FastAPI service that scores cohort definitions on demand and returns tract-level scores. `scripts/generate_clipped_tracts.py` produces the tract GeoJSON the frontend renders.
 
-`web/` is a Next.js app that ships the cohort library, fetches tract scores from the FastAPI service per cohort, and renders results as a dot-density map with MapLibre GL. Users can also author ad-hoc cohorts in a builder modal; those POST to the same `/score` endpoint.
+`web/` is a Next.js app that ships the cohort library, fetches tract scores from the FastAPI service per cohort, and renders results as a dot-density map with MapLibre GL.
 
 ## Quick start
 
