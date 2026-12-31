@@ -46,13 +46,13 @@ The endpoint contract lives in [`docs/cohort_api_spec.md`](../docs/cohort_api_sp
 
 All derived artifacts live in `data-pipeline/cache/`:
 
-- `pums_ca.parquet` — merged person + household records with the 80 replicate weights, plus the derived `SAME_SEX` flag. Reusable for any subsequent analysis.
+- `pums_ca.parquet` — merged person + household records with the 80 replicate weights, plus the derived `SAME_SEX` flag, with dollar fields in 2023 dollars. Reusable for any subsequent analysis.
 - `pums_persons_ca.zip`, `pums_housing_ca.zip` — raw Census FTP downloads, kept so re-parsing doesn't re-download.
 - `puma_shp/`, `state_shp/`, `tract_shp/` — extracted TIGER and cartographic-boundary shapefiles.
 - `acs_tract_*.json` — per-variable ACS tract marginal cache, fetched by `sae.fetch_acs_tract_marginal` on first use and reused across cohorts within a process.
 - `tract_puma_crosswalk_ca.csv` — Census tract-to-PUMA crosswalk, filtered to CA.
 
-The cohort response cache lives in `cohort_cache/response_<hash>.json` (one file per unique cohort definition).
+The cohort response cache lives in `cohort_cache/response_<hash>.json` (one file per unique cohort definition). Its names depend only on the definition, so delete the folder after changing the data or the scoring code; otherwise old results are reused.
 
 The parquet validates against the full current `PERSON_VARS + HOUSING_VARS + PWGTP1..80` column list on every load; if any column the library or pipeline expects is missing, the parquet is regenerated. To force a full rebuild, delete `cache/pums_ca.parquet` (or the entire `cache/` folder).
 

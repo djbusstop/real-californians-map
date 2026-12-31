@@ -15,6 +15,14 @@
 
 n_replicate_weights: 80
 
+# Dollar fields and the factor that converts each to 2023 dollars. These are
+# the full lists from the 2019-2023 PUMS User Guide, p. 17, so a dollar field
+# added below is converted without further changes:
+# https://www2.census.gov/programs-surveys/acs/tech_docs/pums/2019_2023ACS_PUMS_User_Guide.pdf
+inflation_factors:
+  ADJINC: [FINCP, HINCP, INTP, OIP, PAP, PERNP, PINCP, RETP, SEMP, SSIP, SSP, WAGP]
+  ADJHSG: [CONP, ELEP, FULP, GASP, GRNTP, INSP, MHP, MRGP, SMOCP, RNTP, SMP, TAXAMT, VALP, WATP]
+
 person_vars:
   # Identifiers and weights
   - PUMA        # 5-digit PUMA code (2020 vintage)
@@ -124,6 +132,10 @@ housing_vars:
   # Identifiers and weights
   - SERIALNO    # household serial, join key to housing record
   - WGTP        # housing unit weight
+
+  # Inflation factors (already applied to the dollar fields in the parquet)
+  - ADJINC      # income and earnings
+  - ADJHSG      # housing costs and property value
 
   # Tenure / Household Type / Language
   - TEN         # tenure (1 owned w/ mortgage, 2 owned free, 3 rented, 4 occupied w/o pmt)

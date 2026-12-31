@@ -1,4 +1,4 @@
-"""Inputs that used to go wrong without an error: code groups and marginals."""
+"""Inputs that used to go wrong without an error: code groups, marginals, dollars."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ if str(_DATA_PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(_DATA_PIPELINE_DIR))
 
 import sae  # noqa: E402
+from data_prep import _to_2023_dollars  # noqa: E402
 from scoring import _eval_condition  # noqa: E402
 
 
@@ -38,6 +39,17 @@ class TestInputs(unittest.TestCase):
         with patch.object(sae.requests, "get", return_value=page):
             with self.assertRaises(sae.MarginalFetchError):
                 sae.fetch_acs_tract_marginal("B99999_001E")
+
+    def test_dollars_use_the_factor_for_their_year_and_kind(self):
+        # The same answers given in 2019 and in 2023, with the official factors.
+        df = pd.DataFrame({
+            "ADJINC": [1207712, 1019518], "ADJHSG": [1195583, 1000000],
+            "HINCP": [100000, 100000], "VALP": [100000, None], "AGEP": [40, 40],
+        })
+        _to_2023_dollars(df)
+        self.assertEqual(df["HINCP"].round(1).tolist(), [120771.2, 101951.8])
+        self.assertEqual(df["VALP"].round(1).fillna(-1).tolist(), [119558.3, -1])
+        self.assertEqual(df["AGEP"].tolist(), [40, 40])
 
 
 if __name__ == "__main__":

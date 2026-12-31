@@ -73,6 +73,7 @@ with _PUMS_FIELDS_YAML.open() as _f:
 # Replicate-weight count drives both the SDR variance formula
 # Var = (4/N) * Σ_r (θ̂_r − θ̂)² and the column-name derivation below.
 N_REPLICATE_WEIGHTS: int = _CATALOG["n_replicate_weights"]
+INFLATION_FACTORS: dict[str, list[str]] = _CATALOG["inflation_factors"]
 REPLICATE_WEIGHT_VARS: list[str] = [
     f"PWGTP{i}" for i in range(1, N_REPLICATE_WEIGHTS + 1)
 ]
@@ -174,6 +175,18 @@ def _required_parquet_columns() -> set[str]:
     return cols
 
 
+def _to_2023_dollars(df: pd.DataFrame) -> None:
+    """Convert dollar fields in place from survey-year to 2023 dollars.
+
+    The file pools five years of answers in the dollars of each year. The
+    factors carry six implied decimals. Amounts stay unrounded, as in the
+    Census Bureau's own examples. See METHODOLOGY.md "Dollar amounts".
+    """
+    for factor, fields in INFLATION_FACTORS.items():
+        for field in df.columns.intersection(fields):
+            df[field] *= df[factor] / 1_000_000
+
+
 def fetch_pums() -> pd.DataFrame:
     """Download CA PUMS person + household CSVs, join, return a single DataFrame.
 
@@ -235,6 +248,8 @@ def fetch_pums() -> pd.DataFrame:
 
     df = persons.merge(housing, on="SERIALNO", how="left", suffixes=("", "_hh"))
     print(f"[merge] {len(df):,} joined records")
+
+    _to_2023_dollars(df)
 
     CACHE.mkdir(exist_ok=True)
     df.to_parquet(parquet_out)
