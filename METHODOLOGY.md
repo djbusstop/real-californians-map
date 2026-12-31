@@ -4,7 +4,7 @@
 
 *Where Real Californians Live* is a work of speculative cartography rather than spatial demography. It does not claim to objectively measure how cultural groups are distributed across the state. It asks a different question: when a cultural archetype is operationalized as a vector of demographic, occupational, and household characteristics, does the resulting geography match the one that motivated the archetype in the first place?
 
-The trait vector for each cohort is therefore the hypothesis, not the measurement. We are testing whether stereotypes, archetypes, and other intuitive cultural categories have demographic anchoring in census data. Some categories validate cleanly: the bilingual baddie (young, female, non-English at home, service or healthcare-support work, lives with family or roommates, lower-middle income) maps closely onto Spanish-language and Hispanic-population geography in California. Other categories anchor poorly. Married gays exist in a handful of historical enclaves (the Castro, West Hollywood, Palm Springs) rather than as a smooth demographic gradient. Knowing the age, income, housing and work of everyone in a neighborhood places same-sex couples only slightly better than spreading them by population (see "Placing people in tracts"). This is not because the model is broken; it is because the category lives in cultural-historical specificity that demographic predictors cannot reach.
+The trait vector for each cohort is therefore the hypothesis, not the measurement. We are testing whether stereotypes, archetypes, and other intuitive cultural categories have demographic anchoring in census data. Some categories validate cleanly: the bilingual baddie (young, female, non-English at home, service or healthcare-support work, lives with family or roommates, lower-middle income) maps closely onto Spanish-language and Hispanic-population geography in California. Other categories anchor poorly. Married gays are heavily over-represented in a few historical enclaves such as Palm Springs, central San Francisco and West Hollywood: in the 2020 Census, ten PUMAs with 4% of the population held 17% of same-sex married couples. The other 83% live in every part of the state. Knowing the age, income, housing and work of everyone in a neighborhood places same-sex couples only slightly better than spreading them by population (see "Placing people in tracts"). This is not because the model is broken; it is because the category lives in cultural-historical specificity that demographic predictors cannot reach.
 
 Both outcomes are findings. A cohort that maps tightly tells us its archetype is demographically real, in the sense that the census measures it. A cohort that maps loosely tells us its archetype lives more in cultural performance, historical migration patterns, or other non-demographic anchorings. The map is the medium of the test, and the test sits in the third position between "stereotypes are obviously true" and "stereotypes are obviously made up." It says: here is whether your imagination of a cultural category has demographic anchoring, given the census's particular categories.
 
@@ -20,7 +20,7 @@ Each named cohort (a "subculture") is operationalized as a weighted vector of co
 
 All data is from the U.S. Census Bureau, free and public.
 
-**American Community Survey Public Use Microdata Sample (ACS PUMS), 2023 5-Year (covering 2019–2023).** The PUMS is an anonymized individual-record release of about 5% of California's population pooled across the five survey years (~2 million CA person records and ~830k housing-unit records). It carries detailed person-level attributes (age, sex, race, education, occupation, industry, income subtypes, commute mode, language, disability, marital status, military service, school enrollment, etc.) and household-level attributes (tenure, household type, units in structure, year built, lot size, heating fuel, agricultural sales, broadband subscription, vehicles available, etc.) that together support multi-dimensional cohort definitions. Each record carries a Public Use Microdata Area (PUMA) identifier as its lowest geographic resolution. PUMAs are statistical areas of approximately 100,000 people each; California has 281 in the 2020 vintage.
+**American Community Survey Public Use Microdata Sample (ACS PUMS), 2023 5-Year (covering 2019–2023).** The PUMS is an anonymized individual-record release of about 5% of California's population pooled across the five survey years (~1.85 million CA person records and ~790,000 housing-unit records). It carries detailed person-level attributes (age, sex, race, education, occupation, industry, income subtypes, commute mode, language, disability, marital status, military service, school enrollment, etc.) and household-level attributes (tenure, household type, units in structure, year built, lot size, heating fuel, agricultural sales, broadband subscription, vehicles available, etc.) that together support multi-dimensional cohort definitions. Each record carries a Public Use Microdata Area (PUMA) identifier as its lowest geographic resolution. PUMAs are statistical areas of approximately 100,000 people each; California has 281 in the 2020 vintage.
 
 The 5-year file is preferred over the 1-year file at this scale because narrow trait vectors (e.g., gated on `SAME_SEX = 1` or `INDP = agriculture`) produce small per-PUMA cohorts whose direct estimates carry high sampling variance under a single year of data. With ~5× more records, the sampling variance drops by roughly the same factor. The trade-off is that 5-year estimates are an average over 2019–2023 rather than a 2023-only snapshot — appropriate for the structural questions this project asks, less so for tracking sharp recent inflections (e.g., post-COVID work-from-home shifts).
 
@@ -55,7 +55,7 @@ The full configuration is in `data-pipeline/web/lib/library.json`.
 Six named cohorts are configured at the time of writing.
 
 - **Queer leftist** (`queer_leftist`). College-educated, urban, transit-using, creative-or-social-service occupation, often a student. SAME_SEX = 1 is a heavy soft signal but not a gate, so the cohort spans both partnered and single LGBTQ records plus lifestyle-aligned allies. τ = 0.45.
-- **Married gays** (`married_gays`). Any same-sex married couple. Lives in a few enclaves (Castro / West Hollywood / Palm Springs) that demographic predictors cannot smoothly map.
+- **Married gays** (`married_gays`). Any same-sex married couple. Over-represented in a few enclaves (central San Francisco, West Hollywood, Palm Springs) that demographic predictors do not explain, though most live elsewhere.
 - **Bilingual baddie** (`bilingual_baddie`). Young, female, non-English at home, service or healthcare-support work, mid-low income.
 - **Crumbl cookie couple** (`crumbl_cookie_couple`). 24-38, married, dual-earner ≥ $130k household income, full-time worker, recent mover, single-family detached or attached, two cars. Both homeowners-with-mortgage and renters qualify (homeowners weighted higher).
 - **California hillbilly** (`hill_people`). Adult, lives on 1+ acres, mobile home or detached single-family, off-grid heating fuel (wood, propane), low income, often disabled, settled. Concentrates in the Sierra foothills, North Coast, and northeastern California.
@@ -165,7 +165,6 @@ The set was chosen by comparing versions against the 2020 Census counts describe
 
 | Version | Wrong tract |
 |---|---|
-| Previous method: a regression on two tables chosen for each comparison | 15.9% |
 | 63 basic counts: age, race, language, marital status, education, commuting, income, tenure, household type, children, building type, food stamps, group quarters | 12.6% |
 | Basic counts plus any one of the other topics listed above | 12.6–12.7% |
 | All 90 counts (used) | 12.8% |
@@ -197,10 +196,6 @@ Matching the tables more tightly than their margins of error justify is also wor
 | Same-sex couples | 19.8% | 18.0% |
 
 Three cautions. The Census Bureau adds random noise to small 2020 counts to protect privacy and advises against using them one at a time (U.S. Census Bureau 2024, p. 2), so no method would score 0%. The survey covers 2019–2023 and the Census one day in 2020. And the same comparisons informed the choice of tables, so they are not wholly untouched evidence.
-
-### What it replaced
-
-Until December 2026 each cohort named one or more tract tables by hand, and a regression on them decided where its members went. The result was only as good as the guess. Married gays were placed by apartment buildings, which put 38% of them in the wrong tract compared with same-sex married couples in the 2020 Census, against 22% for spreading them by population. The new method also gives 22%. The regression was slightly better in one case: for women with degrees, a trait published directly, it misplaced 4.6% against about 5.6% now.
 
 ### Reading a cohort's geography
 
@@ -244,11 +239,13 @@ Dot counts are proportional to the underlying tract-level score within a single 
 
 ### Sources of uncertainty (overview)
 
-The map carries uncertainty from two sources, the first much larger than the second:
+The map carries uncertainty from three sources:
 
-1. **The trait vector that defines each cohort.** This is the largest source of uncertainty and is irreducibly subjective. No statistical machinery can determine "what counts as a queer leftist" from data alone; the trait vector is an editorial operationalization of a cultural archetype. The per-cohort proxy-gap notes in `web/lib/library.json` document what the trait vector cannot capture.
+1. **The trait vector that defines each cohort.** This is irreducibly subjective. No statistical machinery can determine "what counts as a queer leftist" from data alone; the trait vector is an editorial operationalization of a cultural archetype. The per-cohort proxy-gap notes in `web/lib/library.json` document what the trait vector cannot capture.
 
-2. **Placement within a PUMA.** How many members a PUMA has comes from the survey. Which of its tracts they live in is estimated, and the checks above suggest that roughly 7–18% of people in a group are placed in the wrong tract of their PUMA.
+2. **How many members each PUMA has.** This comes straight from the survey and is imprecise for small cohorts (see below).
+
+3. **Placement within a PUMA.** Which of its tracts they live in is estimated, and the checks above suggest that roughly 7–18% of people in a group are placed in the wrong tract of their PUMA.
 
 **Trait vectors are correlate-based, not direct measurements.** Cultural attributes are not directly observable in census data; the vectors describe demographic, occupational, and behavioral correlates. Two cohorts with overlapping correlate profiles will produce similar geographic distributions even if the underlying cultural attributes differ.
 
@@ -262,7 +259,7 @@ The map carries uncertainty from two sources, the first much larger than the sec
 
 **Placement assumes that similar households live in similar places.** Two households that look the same in the 90 published counts are placed the same way. Anything that separates them but is not in the tables, such as belonging to a community, is missed. Same-sex couples are the clearest case: the model places them only slightly better than population does. Combinations of traits absent from the tables are placed only as well as the traits they go with.
 
-**Small cohorts rest on few surveyed households.** Moneybags has 2,817 surveyed members, about ten per PUMA. Their placement within a PUMA depends heavily on those few households. Fractions of a person are spread over many tracts, and a tract with fewer than five members shows no dot; that hides 10% of Moneybags and at most 3% of every other cohort.
+**Small cohorts rest on few surveyed households.** Moneybags has 2,817 surveyed members, about ten per PUMA. Their placement within a PUMA depends heavily on those few households, and so does the PUMA total itself. Measured with the 80 replicate weights PUMS supplies for the purpose, the typical PUMA total has a standard error of about 40% of its value for Moneybags, Queer leftist and California hillbilly, 30% for Married gays and Crazy person, and 10–17% for the other three. Statewide totals are far steadier (0.5–2.3%). Fractions of a person are spread over many tracts, and a tract with fewer than five members shows no dot; that hides 10% of Moneybags and at most 3% of every other cohort.
 
 **Group quarters are placed least well.** Tuccillo & Gaboardi (2023) report the same. Dormitories, prisons and shelters stand in a few tracts, and the model knows only their total population.
 
