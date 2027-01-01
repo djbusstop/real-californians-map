@@ -41,7 +41,7 @@ person_vars:
 
   # Ancestry
   - ANC1P       # primary ancestry code
-  - ANC2P       # secondary ancestry code (for mixed-heritage cohorts)
+  - ANC2P       # secondary ancestry code (for mixed-heritage subpopulations)
 
   # Place of Birth / Citizenship
   - NATIVITY    # 1 US-born, 2 foreign-born

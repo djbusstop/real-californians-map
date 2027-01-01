@@ -122,7 +122,7 @@
         {"op": "gte", "value": 2, "weight": 0.5}
       ]}
     ],
-    "proxy_gap": "\"Queer\" and \"leftist\" are both inferred. The survey records same-sex couples but not sexual orientation or gender\nidentity, and nothing about politics. Living in a same-sex couple's household earns the most points. The rest come\nfrom work, housing, transit, income and marital status, so straight people with the same way of life can be counted.\nDifficulty concentrating, remembering or deciding (DREM) stands in for minority stress (Meyer 2003,\nhttps://doi.org/10.1037/0033-2909.129.5.674), but it covers much more than that. This is the only cohort that uses\nrace or ethnicity: not being white earns 1 point and being Hispanic 0.5, out of 53.5."
+    "proxy_gap": "\"Queer\" and \"leftist\" are both inferred. The survey records same-sex couples but not sexual orientation or gender\nidentity, and nothing about politics. Living in a same-sex couple's household earns the most points. The rest come\nfrom work, housing, transit, income and marital status, so straight people with the same way of life can be counted.\nDifficulty concentrating, remembering or deciding (DREM) stands in for minority stress (Meyer 2003,\nhttps://doi.org/10.1037/0033-2909.129.5.674), but it covers much more than that. This is the only subpopulation that uses\nrace or ethnicity: not being white earns 1 point and being Hispanic 0.5, out of 53.5."
   },
   {
     "id": "crumbl_cookie_couple",

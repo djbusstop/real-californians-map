@@ -2,18 +2,23 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import library from "@/lib/library.json";
-import { COHORT_API_BASE } from "@/lib/constants";
-import type { Cohort } from "@/lib/types";
+import { SUBPOPULATION_API_BASE } from "@/lib/constants";
+import type { Subpopulation } from "@/lib/types";
 import MapView from "@/components/MapView";
 
-const COHORTS_DIR = path.join(process.cwd(), "public", "data", "cohorts");
+const SUBPOPULATIONS_DIR = path.join(
+  process.cwd(),
+  "public",
+  "data",
+  "subpopulations",
+);
 
 async function loadFromDisk(
   c: (typeof library)[number],
-): Promise<Cohort | null> {
+): Promise<Subpopulation | null> {
   try {
     const text = await readFile(
-      path.join(COHORTS_DIR, `${c.id}.json`),
+      path.join(SUBPOPULATIONS_DIR, `${c.id}.json`),
       "utf-8",
     );
     return { ...JSON.parse(text), key: c.id, color: c.color };
@@ -24,9 +29,9 @@ async function loadFromDisk(
 
 async function loadFromApi(
   c: (typeof library)[number],
-): Promise<Cohort | null> {
+): Promise<Subpopulation | null> {
   try {
-    const res = await fetch(`${COHORT_API_BASE}/score`, {
+    const res = await fetch(`${SUBPOPULATION_API_BASE}/score`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(c),
@@ -39,13 +44,15 @@ async function loadFromApi(
   }
 }
 
-async function loadCohort(c: (typeof library)[number]): Promise<Cohort | null> {
+async function loadSubpopulation(
+  c: (typeof library)[number],
+): Promise<Subpopulation | null> {
   return (await loadFromDisk(c)) ?? (await loadFromApi(c));
 }
 
 export default async function Home() {
-  const loaded = await Promise.all(library.map(loadCohort));
-  const cohorts = loaded.filter((c): c is Cohort => c !== null);
+  const loaded = await Promise.all(library.map(loadSubpopulation));
+  const subpopulations = loaded.filter((c): c is Subpopulation => c !== null);
 
   return (
     <main
@@ -56,7 +63,7 @@ export default async function Home() {
         position: "relative",
       }}
     >
-      <MapView cohorts={cohorts} />
+      <MapView subpopulations={subpopulations} />
     </main>
   );
 }

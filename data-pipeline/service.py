@@ -1,13 +1,13 @@
-"""Single-cohort scoring service of the Complex People Population Model.
+"""Single-subpopulation scoring service of the Complex People Population Model.
 
 Holds the survey records and the household-to-tract shares in memory, and
-exposes ``score_one_cohort()``, which finds a cohort's members and adds them up
-by tract.
+exposes ``score_one_subpopulation()``, which finds a subpopulation's members
+and adds them up by tract.
 
 This module is imported by ``server.py`` (FastAPI) and is also
-importable directly for testing or scripted single-cohort runs.
+importable directly for testing or scripted single-subpopulation runs.
 
-Design choices documented in ``docs/cohort_api_spec.md``.
+Design choices documented in ``docs/subpopulation_api_spec.md``.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from scoring import (
     DEFAULT_MEMBERSHIP_THRESHOLD,
     aggregate_to_puma,
     compute_membership,
-    score_subculture,
+    score_subpopulation,
 )
 
 
@@ -37,7 +37,7 @@ from scoring import (
 
 @dataclass
 class ServerState:
-    """What every cohort needs and none changes. Loaded once at startup."""
+    """What every subpopulation needs and none changes. Loaded once at startup."""
 
     pums_df: pd.DataFrame
     shares: list[PumaShares]
@@ -82,8 +82,8 @@ def _normalize_value(op: str, value: Any) -> Any:
     return value
 
 
-def canonical_cohort_hash(cohort_def: dict) -> str:
-    """Content-hash the computational inputs of a cohort definition.
+def canonical_subpopulation_hash(subpopulation_def: dict) -> str:
+    """Content-hash the computational inputs of a subpopulation definition.
 
     Hashes the threshold, the required conditions and the optional traits.
     Excludes name, vibe, and proxy_gap (presentation only). Returns the first 12
@@ -97,7 +97,7 @@ def canonical_cohort_hash(cohort_def: dict) -> str:
         sorted, deduplicated
       - `weight` rounded to two decimals
 
-    See cohort_api_spec.md §2.5.
+    See subpopulation_api_spec.md §2.5.
     """
 
     def test(entry: dict) -> dict[str, Any]:
@@ -107,7 +107,7 @@ def canonical_cohort_hash(cohort_def: dict) -> str:
     def in_order(entries: list[dict]) -> list[dict]:
         return sorted(entries, key=lambda e: json.dumps(e, sort_keys=True))
 
-    required = [{"field": c["field"], **test(c)} for c in cohort_def["required"]]
+    required = [{"field": c["field"], **test(c)} for c in subpopulation_def["required"]]
     optional = [
         {
             "field": trait["field"],
@@ -115,12 +115,15 @@ def canonical_cohort_hash(cohort_def: dict) -> str:
                 [{**test(a), "weight": round(float(a["weight"]), 2)} for a in trait["answers"]]
             ),
         }
-        for trait in cohort_def.get("optional", [])
+        for trait in subpopulation_def.get("optional", [])
     ]
     canonical = json.dumps(
         {
             "threshold": round(
-                float(cohort_def.get("threshold", DEFAULT_MEMBERSHIP_THRESHOLD)), 4
+                float(
+                    subpopulation_def.get("threshold", DEFAULT_MEMBERSHIP_THRESHOLD)
+                ),
+                4,
             ),
             "required": in_order(required),
             "optional": in_order(optional),
@@ -157,23 +160,23 @@ def compute_gini(values: list[float]) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Single-cohort scoring
+# Single-subpopulation scoring
 # ---------------------------------------------------------------------------
 
 
-def score_one_cohort(state: ServerState, cohort_def: dict) -> dict:
-    """Run the full pipeline for one cohort and return a response dict.
+def score_one_subpopulation(state: ServerState, subpopulation_def: dict) -> dict:
+    """Run the full pipeline for one subpopulation and return a response dict.
 
-    Response shape (matches ``docs/cohort_api_spec.md`` §3.1):
+    Response shape (matches ``docs/subpopulation_api_spec.md`` §3.1):
 
         {
           "id":           "<12-hex content hash>",
-          "name":         "<cohort display name>",
+          "name":         "<subpopulation display name>",
           "tract_scores": {"<tract_geoid>": {"<id>": <score>}, ...},
           "stats":        {<raw statistical quantities — see spec §3.3>}
         }
 
-    The hash-as-id ensures structurally identical cohort definitions
+    The hash-as-id ensures structurally identical subpopulation definitions
     collapse to a single cache entry regardless of cosmetic differences
     (name, vibe, the order traits are listed in). Display name is reflected back as
     a convenience for callers that want to surface it without retaining
@@ -183,12 +186,14 @@ def score_one_cohort(state: ServerState, cohort_def: dict) -> dict:
     # may have set, so two definitions with cosmetically different ids
     # but identical computational inputs end up with the same hash and
     # the same cache file downstream.
-    sub_id = canonical_cohort_hash(cohort_def)
-    cohort_def_with_id = {**cohort_def, "id": sub_id}
-    threshold = float(cohort_def_with_id.get("threshold", DEFAULT_MEMBERSHIP_THRESHOLD))
+    sub_id = canonical_subpopulation_hash(subpopulation_def)
+    subpopulation_def_with_id = {**subpopulation_def, "id": sub_id}
+    threshold = float(
+        subpopulation_def_with_id.get("threshold", DEFAULT_MEMBERSHIP_THRESHOLD)
+    )
 
     # 1. Score PUMS records: gate, fit score, member indicator.
-    gate, fit_score = score_subculture(state.pums_df, cohort_def_with_id)
+    gate, fit_score = score_subpopulation(state.pums_df, subpopulation_def_with_id)
     member = compute_membership(gate, fit_score, threshold)
 
     pwgtp = state.pums_df["PWGTP"]
@@ -204,7 +209,7 @@ def score_one_cohort(state: ServerState, cohort_def: dict) -> dict:
 
     # 2. PUMA-level aggregation.
     puma_scores_all = aggregate_to_puma(state.pums_df, {sub_id: member})
-    cohort_puma_scores = {
+    subpopulation_puma_scores = {
         p: vals.get(sub_id, 0.0) for p, vals in puma_scores_all.items()
     }
 
@@ -218,16 +223,18 @@ def score_one_cohort(state: ServerState, cohort_def: dict) -> dict:
         "weighted_gate_pass": int(round(weighted_gate_pass)),
         "weighted_soft_total": int(round(weighted_soft_total)),
         "mean_fit_per_member": round(mean_fit_per_member, 4),
-        "concentration_index": round(compute_gini(list(cohort_puma_scores.values())), 4),
-        "n_pumas_nonzero": sum(1 for v in cohort_puma_scores.values() if v > 0),
-        "n_pumas_total": len(cohort_puma_scores),
+        "concentration_index": round(
+            compute_gini(list(subpopulation_puma_scores.values())), 4
+        ),
+        "n_pumas_nonzero": sum(1 for v in subpopulation_puma_scores.values() if v > 0),
+        "n_pumas_total": len(subpopulation_puma_scores),
     }
 
     # Compose the tract scores object in the same nested shape the existing
-    # batch pipeline emits ({tract: {cohort_id: score}}), so the frontend
-    # merge logic that handles multi-cohort scores does not need a special
-    # case for user-generated cohorts. Tracts with zero or missing scores
-    # are omitted to keep the file small.
+    # batch pipeline emits ({tract: {subpopulation_id: score}}), so the
+    # frontend merge logic that handles multi-subpopulation scores does not
+    # need a special case for user-generated subpopulations. Tracts with zero
+    # or missing scores are omitted to keep the file small.
     tract_scores = {
         t: {sub_id: round(v, 1)}
         for t, v in members_by_tract.items()
@@ -236,7 +243,7 @@ def score_one_cohort(state: ServerState, cohort_def: dict) -> dict:
 
     return {
         "id": sub_id,
-        "name": cohort_def.get("name", sub_id),
+        "name": subpopulation_def.get("name", sub_id),
         "tract_scores": tract_scores,
         "stats": stats,
     }

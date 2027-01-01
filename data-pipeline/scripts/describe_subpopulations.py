@@ -5,7 +5,7 @@ scores without complaint. This puts the Census Bureau's own label next to each
 code so the definition can be read and checked. Exits 1 if a code does not
 exist. Run after editing web/lib/library.json:
 
-    python3 data-pipeline/scripts/describe_cohorts.py
+    python3 data-pipeline/scripts/describe_subpopulations.py
 """
 
 from __future__ import annotations
@@ -45,11 +45,13 @@ def main() -> int:
     path = _download(DICTIONARY_URL, CACHE / "pums_dictionary_2019_2023.txt")
     dictionary = read_dictionary(path.read_text(encoding="latin-1"))
     unknown = 0
-    for cohort in json.loads(CONFIG.read_text()):
-        print(f"\n{cohort['name']}")
-        conditions = [(c["field"], c, "required") for c in cohort["required"]] + [
+    for subpopulation in json.loads(CONFIG.read_text()):
+        print(f"\n{subpopulation['name']}")
+        conditions = [
+            (c["field"], c, "required") for c in subpopulation["required"]
+        ] + [
             (trait["field"], answer, f"weight {answer['weight']}")
-            for trait in cohort.get("optional", [])
+            for trait in subpopulation.get("optional", [])
             for answer in trait["answers"]
         ]
         for field, cond, role in conditions:

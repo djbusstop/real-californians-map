@@ -4,7 +4,7 @@
 
 This map is speculative cartography. It takes a cultural stereotype, writes it down as a set of census answers, and maps the people who fit. In the tradition of Rebecca Solnit's *Infinite City: A San Francisco Atlas* (2010), it uses geographic data to draw a social imaginary.
 
-The definition of a cohort is the hypothesis. The map tests whether the stereotype has a demographic footprint, given what the census asks. Some do: the bilingual baddie follows the geography of Spanish-speaking California. Others mostly do not. In the 2020 Census, ten survey areas with 4% of the population held 17% of same-sex married couples, in places such as Palm Springs, central San Francisco and West Hollywood. The other 83% lived in every part of the state. Both outcomes are findings.
+The definition of a subpopulation is the hypothesis. The map tests whether the stereotype has a demographic footprint, given what the census asks. Some do: the bilingual baddie follows the geography of Spanish-speaking California. Others mostly do not. In the 2020 Census, ten survey areas with 4% of the population held 17% of same-sex married couples, in places such as Palm Springs, central San Francisco and West Hollywood. The other 83% lived in every part of the state. Both outcomes are findings.
 
 The definitions are subjective. Everything after them is a calculation that can be checked: who meets the definition, how many people they represent, and which census tracts they are estimated to live in.
 
@@ -20,7 +20,7 @@ For a single characteristic that is already published by tract, the Census table
 
 Steps 1 to 4 are the **Complex People Population Model**. Step 5 is the map.
 
-1. A cohort is defined by survey answers: some that a person must give, and others that earn points.
+1. A subpopulation is defined by survey answers: some that a person must give, and others that earn points.
 2. The definition is applied to every California record in the American Community Survey (ACS) microdata.
 3. Each member is counted by their survey weight, which gives the number of members in each survey area (PUMA).
 4. The members' households are placed in census tracts so that each tract matches its published tables.
@@ -32,7 +32,7 @@ All data is from the U.S. Census Bureau.
 
 | Source | Use |
 |---|---|
-| ACS Public Use Microdata Sample (PUMS), 5-year file, 2019–2023 | Individual survey records, used to decide who belongs to a cohort |
+| ACS Public Use Microdata Sample (PUMS), 5-year file, 2019–2023 | Individual survey records, used to decide who belongs to a subpopulation |
 | ACS 5-year detailed tables, 2019–2023, by tract, with margins of error | What each tract is made up of |
 | 2020 Census Demographic and Housing Characteristics File | Checking the placement. The model does not use it |
 | 2020 tract-to-PUMA crosswalk | Which PUMA each tract is in |
@@ -42,20 +42,20 @@ All data is from the U.S. Census Bureau.
 
 The fields a definition can use are listed in [docs/fields.md](docs/fields.md).
 
-**Coded answers.** PUMS stores most answers as numbers. Their meaning is set by the Census Bureau's [data dictionary](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2019-2023.txt) and [code lists](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/code_lists/ACSPUMS2019_2023CodeLists.xlsx). `data-pipeline/scripts/describe_cohorts.py` prints each cohort condition beside its official label and fails on a code that does not exist. The occupation and industry groups in `scoring.py` agree with the official SOC and NAICS codes on all 1,100,441 California records that have a job or industry code.
+**Coded answers.** PUMS stores most answers as numbers. Their meaning is set by the Census Bureau's [data dictionary](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2019-2023.txt) and [code lists](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/code_lists/ACSPUMS2019_2023CodeLists.xlsx). `data-pipeline/scripts/describe_subpopulations.py` prints each subpopulation condition beside its official label and fails on a code that does not exist. The occupation and industry groups in `scoring.py` agree with the official SOC and NAICS codes on all 1,100,441 California records that have a job or industry code.
 
 **Dollar amounts.** All dollar fields are converted to 2023 dollars with the factors supplied on each record, `ADJINC` for income and `ADJHSG` for housing costs and property value, as the [PUMS User Guide](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/2019_2023ACS_PUMS_User_Guide.pdf) (p. 17) requires. The published tract tables are in 2023 dollars too. As a check, the records give 2.63 million California households with incomes of $200,000 or more, against 2.61 million published (table B19001).
 
 **Same-sex households.** `SAME_SEX` is the one field calculated by the pipeline. It is 1 for everyone in a household where someone is recorded as the householder's same-sex spouse or partner (`RELSHIPP` 23 or 24). It describes the household and not the person, so it is also 1 for children living there. The ACS has asked separately about same-sex and opposite-sex spouses and partners since 2019 ([Census Bureau guidance](https://www.census.gov/topics/families/same-sex-couples/guidance.html)).
 
-## Cohort definitions
+## Subpopulation definitions
 
-Each cohort is a record in `web/lib/library.json`:
+Each subpopulation is a record in `web/lib/library.json`:
 
 - **Required conditions** (`required`) decide who is eligible. A person must meet all of them, and they earn no points.
 - **Optional traits** (`optional`) decide who fits. Each trait is about one survey field and has one or more answers, each worth a number of points (its `weight`).
 - **The threshold** (`threshold`), written τ below, is the share of the available points a member must earn. The default is 0.5.
-- **The proxy gap** (`proxy_gap`) says what the census cannot show about the cohort.
+- **The proxy gap** (`proxy_gap`) says what the census cannot show about the subpopulation.
 
 This is part of the definition of Bilingual baddies:
 
@@ -77,9 +77,9 @@ She must be a woman aged 19 to 29. A job in personal care, healthcare support or
 
 An answer can equal a value, be one of several, fall in a range, be at least or at most a value, or belong to an occupation group (SOC) or industry sector (NAICS).
 
-### The cohorts
+### The subpopulations
 
-| Cohort | Required | Optional traits worth the most | τ |
+| Subpopulation | Required | Optional traits worth the most | τ |
 |---|---|---|---|
 | **Queer leftist** | Aged 18–40, at least a year of college, in or looking for work, worked in the past five years, with a computer and a mobile data plan at home | Living in a same-sex couple's household (6); no car (3.5); arts or social service job (3); in a shared nonfamily household (3); difficulty concentrating, remembering or deciding (3) | 0.49 |
 | **Married gays** | A married householder and their same-sex spouse | None | – |
@@ -93,8 +93,8 @@ An answer can equal a value, be one of several, fall in a range, be at least or 
 ### Rules the definitions follow
 
 - **Race and ethnicity** are not used, except in Queer leftist, where not being white earns 1 point and being Hispanic earns 0.5, out of 53.5.
-- **Location** is not used. Where a cohort concentrates comes from the other answers.
-- **Politics, religion, gender identity and taste** are not in the census. Each cohort's proxy gap says what stands in for them, if anything does.
+- **Location** is not used. Where a subpopulation concentrates comes from the other answers.
+- **Politics, religion, gender identity and taste** are not in the census. Each subpopulation's proxy gap says what stands in for them, if anything does.
 
 ## Scoring
 
@@ -110,19 +110,19 @@ member(person)        = 1   if eligible and fit(person) ≥ τ,   otherwise 0
 
 For example, the Bilingual baddies traits can give 10 points in all, so τ = 0.6 asks for 6. Someone who speaks English well, has never married, was born in the US and lives with her parents earns 5 points and is not a member. With a sales job paying $32,000 she earns all 10.
 
-If a cohort has no optional traits, everyone eligible is a member. Married gays works this way.
+If a subpopulation has no optional traits, everyone eligible is a member. Married gays works this way.
 
-A fit score is not a probability: 0.6 means a person earns 60% of the points, not that they have a 60% chance of belonging. Thresholds cannot be compared between cohorts, because some traits rule each other out. The best-fitting person eligible for Queer leftist earns 43 of 53.5 points.
+A fit score is not a probability: 0.6 means a person earns 60% of the points, not that they have a 60% chance of belonging. Thresholds cannot be compared between subpopulations, because some traits rule each other out. The best-fitting person eligible for Queer leftist earns 43 of 53.5 points.
 
 ### Sources for the rule
 
 **Conditions, then a weighted score.** The UK government measures child poverty with a rule of this kind. A child is in "low income and material deprivation" if household income is below a set level and a deprivation score is 25 or more out of 100. The score adds up the weights of the things the family cannot afford and divides by the most it could be ([DWP 2024](https://www.gov.uk/government/statistics/households-below-average-income-for-financial-years-ending-1995-to-2023/households-below-average-income-series-quality-and-methodology-information-report-fye-2023)). Land suitability analysis combines yes/no constraints and weighted factors in the same way (Eastman 1999). Freeman (2005) first finds the neighborhoods that could gentrify and then tests which did.
 
-**Weights set by judgement.** Each cohort's author chooses its weights. Schreiner (2011) notes that accurate poverty scorecards are often built from expert judgement alone. Alkire & Foster (2011) leave the weights in their poverty measure to judgement. Decancq & Lugo (2009) survey the ways of setting weights and conclude that a researcher should state them openly and test whether the results depend on them.
+**Weights set by judgement.** Each subpopulation's author chooses its weights. Schreiner (2011) notes that accurate poverty scorecards are often built from expert judgement alone. Alkire & Foster (2011) leave the weights in their poverty measure to judgement. Decancq & Lugo (2009) survey the ways of setting weights and conclude that a researcher should state them openly and test whether the results depend on them.
 
 **The threshold.** Cutoffs of this kind are a judgement. Freeman (2005) calls the one used there "admittedly arbitrary" and repeats the analysis with another.
 
-These sources support the form of the rule. They do not show that a definition is true. A poverty scorecard can be checked against who is poor, and there is no such check for these cohorts.
+These sources support the form of the rule. They do not show that a definition is true. A poverty scorecard can be checked against who is poor, and there is no such check for these subpopulations.
 
 **Counting people who meet a rule** in a population placed in small areas is standard in spatial microsimulation (Beckman, Baggerly & McKay 1996; Williamson, Birkin & Rees 1998; Tanton & Edwards 2013).
 
@@ -134,11 +134,11 @@ Each member counts for the number of people their record represents (`PWGTP`):
 members in PUMA p = Σ_(records in p)  member(record) × PWGTP(record)
 ```
 
-This is how the Census Bureau says to estimate from PUMS ([Accuracy of the PUMS](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/accuracy/2019_2023AccuracyPUMS.pdf), "Estimation"). A person can belong to more than one cohort, so cohorts should not be added together.
+This is how the Census Bureau says to estimate from PUMS ([Accuracy of the PUMS](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/accuracy/2019_2023AccuracyPUMS.pdf), "Estimation"). A person can belong to more than one subpopulation, so subpopulations should not be added together.
 
 ### How much the threshold and weights matter
 
-Results that rest on judgement should survive other reasonable choices (Alkire et al. 2015, ch. 8). `data-pipeline/scripts/check_robustness.py` moves each threshold by 0.05. Separately, it multiplies the weight of every answer by a random number between 0.5 and 1.5, 200 times over, following Saisana, Saltelli & Tarantola (2005). "Same people" is the share of everyone in either version who is in both. "Moved" is the share of the cohort that ends up in a different PUMA. For the weights, the median is shown.
+Results that rest on judgement should survive other reasonable choices (Alkire et al. 2015, ch. 8). `data-pipeline/scripts/check_robustness.py` moves each threshold by 0.05. Separately, it multiplies the weight of every answer by a random number between 0.5 and 1.5, 200 times over, following Saisana, Saltelli & Tarantola (2005). "Same people" is the share of everyone in either version who is in both. "Moved" is the share of the subpopulation that ends up in a different PUMA. For the weights, the median is shown.
 
 | | Size, threshold 0.05 lower / higher | Weights: same people | Weights: moved |
 |---|---|---|---|
@@ -150,11 +150,11 @@ Results that rest on judgement should survive other reasonable choices (Alkire e
 | California hillbilly | 136% / 61% | 83% | 4% |
 | Down and out homies | 123% / 75% | 88% | 4% |
 
-Where a cohort lives is much steadier than who is in it. The size of Queer leftist depends most on the threshold: a move of 0.05 more than doubles it or cuts it by about two thirds.
+Where a subpopulation lives is much steadier than who is in it. The size of Queer leftist depends most on the threshold: a move of 0.05 more than doubles it or cuts it by about two thirds.
 
 ### Summary figures
 
-The scoring service returns these with each cohort: the number of members and of eligible people, the sum of eligible people's fit scores, the average fit of members, the number of PUMAs with any members, and how concentrated the members are among PUMAs (the Gini coefficient, Gini 1912). They are defined in the [API spec](docs/cohort_api_spec.md#33-summary-figures).
+The scoring service returns these with each subpopulation: the number of members and of eligible people, the sum of eligible people's fit scores, the average fit of members, the number of PUMAs with any members, and how concentrated the members are among PUMAs (the Gini coefficient, Gini 1912). They are defined in the [API spec](docs/subpopulation_api_spec.md#33-summary-figures).
 
 ## Placing people in tracts
 
@@ -164,9 +164,9 @@ PUMS gives a household's PUMA and not its tract, to protect respondents. The tra
 
 The Census Bureau publishes tables for every tract: how many people of each age, how many renters, how many households in each income bracket. For each tract, the method finds how much each surveyed household in the PUMA should count so that together they match those tables. A tract with many older owners ends up made mostly of older owner households.
 
-Households are never split up. Someone's age, job, income and home stay together, so a cohort is placed by its combination of traits.
+Households are never split up. Someone's age, job, income and home stay together, so a subpopulation is placed by its combination of traits.
 
-This is done once, for all households and all tracts. A cohort is then placed by adding up the households its members live in.
+This is done once, for all households and all tracts. A subpopulation is then placed by adding up the households its members live in.
 
 ### The method
 
@@ -191,7 +191,7 @@ This step is specific to this project. It keeps every PUMA total equal to the su
 
 ### Which tables
 
-`data-pipeline/tract_tables.yaml` lists 90 counts from 23 tables: age by sex, group quarters, race and ethnicity, country of birth, language, marital status, education, school enrollment, employment, occupation, commuting, poverty, disability, veterans, household type, children, income, food stamps, tenure, building type, year built, heating fuel and vehicles. The same tables serve every cohort.
+`data-pipeline/tract_tables.yaml` lists 90 counts from 23 tables: age by sex, group quarters, race and ethnicity, country of birth, language, marital status, education, school enrollment, employment, occupation, commuting, poverty, disability, veterans, household type, children, income, food stamps, tenure, building type, year built, heating fuel and vehicles. The same tables serve every subpopulation.
 
 A table that cannot be downloaded, is zero in every tract, or lacks a count or margin of error for any tract stops the service from starting.
 
@@ -222,23 +222,23 @@ The Census Bureau adds random noise to small 2020 counts to protect privacy and 
 
 One dot stands for about 10 members (`DOTS_PER_UNIT` in `web/components/MapView.tsx`). Each tract gets its count divided by 10, rounded, at random points inside its boundary. Tract boundaries are clipped to the state's land area with the Census Bureau's 1:500,000 boundary file, so shorelines are approximate.
 
-The scale is the same for every cohort, so a smaller cohort has fewer dots. Dots from all cohorts are drawn in random order, so that no cohort is always on top.
+The scale is the same for every subpopulation, so a smaller subpopulation has fewer dots. Dots from all subpopulations are drawn in random order, so that no subpopulation is always on top.
 
 ## Limitations
 
-**The definitions are subjective.** They describe the demographic correlates of a stereotype. Two cohorts with similar correlates will have similar maps even if their cultures differ.
+**The definitions are subjective.** They describe the demographic correlates of a stereotype. Two subpopulations with similar correlates will have similar maps even if their cultures differ.
 
 **Same-sex couples are only partly visible.** The survey identifies couples that include the householder. It does not ask about sexual orientation, so single people cannot be identified.
 
-**Small cohorts rest on few surveyed people.** Down and out homies has 6,960 surveyed members, about 25 per PUMA. Measured with the 80 replicate weights supplied with PUMS, the typical PUMA total has a standard error of about 40% of its value for Queer leftist and California hillbilly, 30% for Married gays and Down and out homies, 20% for Absolutely evil dads, and 15–17% for the other three. Statewide totals have standard errors of 0.7–1.9%.
+**Small subpopulations rest on few surveyed people.** Down and out homies has 6,960 surveyed members, about 25 per PUMA. Measured with the 80 replicate weights supplied with PUMS, the typical PUMA total has a standard error of about 40% of its value for Queer leftist and California hillbilly, 30% for Married gays and Down and out homies, 20% for Absolutely evil dads, and 15–17% for the other three. Statewide totals have standard errors of 0.7–1.9%.
 
 **Placement within a PUMA is an estimate.** The checks above suggest that roughly 7–18% of a group is placed in the wrong tract. Households that look the same in the 90 published counts are placed the same way, so anything else that separates them, such as belonging to a community, is missed. Same-sex couples are the clearest case.
 
 **People in group quarters are placed least well.** Dormitories, prisons and shelters stand in a few tracts, and the model knows only their total population. Tuccillo & Gaboardi (2023) report the same.
 
-**Rounding hides small counts.** A tract with fewer than five members shows no dot. That is where up to 6% of each cohort live. Other tracts round up, so the map as a whole shows at most 3% too few of any cohort.
+**Rounding hides small counts.** A tract with fewer than five members shows no dot. That is where up to 6% of each subpopulation live. Other tracts round up, so the map as a whole shows at most 3% too few of any subpopulation.
 
-**The map does not show margins of error**, for a cohort's size or for its placement.
+**The map does not show margins of error**, for a subpopulation's size or for its placement.
 
 ## Reproducing the results
 
@@ -246,7 +246,7 @@ The scale is the same for every cohort, so a smaller cohort has fewer dots. Dots
 |---|---|
 | `web/lib/library.json` | Every condition, answer, weight and threshold |
 | `data-pipeline/data_prep.py` | Downloads the survey and joins people to households |
-| `data-pipeline/scoring.py` | Decides who belongs to a cohort |
+| `data-pipeline/scoring.py` | Decides who belongs to a subpopulation |
 | `data-pipeline/tract_tables.yaml`, `tract_tables.py`, `allocation.py` | Place households in tracts |
 | `web/components/MapView.tsx` | Draws the map |
 

@@ -1,11 +1,11 @@
 # Survey fields
 
-The fields a cohort definition can use, as loaded by `data-pipeline/pums_fields.yaml`. Codes and meanings come from the Census Bureau's [2019–2023 PUMS data dictionary](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2019-2023.txt), which has the full wording. Long code lists are in the [PUMS code lists](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/code_lists/ACSPUMS2019_2023CodeLists.xlsx).
+The fields a subpopulation definition can use, as loaded by `data-pipeline/pums_fields.yaml`. Codes and meanings come from the Census Bureau's [2019–2023 PUMS data dictionary](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2019-2023.txt), which has the full wording. Long code lists are in the [PUMS code lists](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/code_lists/ACSPUMS2019_2023CodeLists.xlsx).
 
 - Dollar fields are in 2023 dollars.
 - A field is blank for people the question does not apply to, such as commuting for people without a job. A blank matches no condition and earns no points.
 - Household fields are blank for people in group quarters (dormitories, prisons, nursing homes, shelters), except where the dictionary says otherwise.
-- The operators are in the [API spec](cohort_api_spec.md#24-conditions-and-traits).
+- The operators are in the [API spec](subpopulation_api_spec.md#24-conditions-and-traits).
 
 ## Person fields
 

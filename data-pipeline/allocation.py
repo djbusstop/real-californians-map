@@ -6,9 +6,9 @@ together they match the tract's published tables, to within the tables' own
 sampling error, while staying as close as possible to the survey weights. This
 is the penalized maximum entropy method of Nagle et al. (2014).
 
-None of this depends on a cohort. It is fitted once, and a cohort is then
-placed by adding up the households its members live in. See METHODOLOGY.md,
-"Placing people in tracts".
+None of this depends on a subpopulation. It is fitted once, and a
+subpopulation is then placed by adding up the households its members live in.
+See METHODOLOGY.md, "Placing people in tracts".
 """
 
 from __future__ import annotations

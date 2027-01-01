@@ -6,7 +6,7 @@ Notes from December 2026. Nothing here is built or planned; the point is to keep
 
 The **Complex People Population Model**. Give it a description of a kind of person, and it returns how many live in each census tract.
 
-Underneath is a **synthetic population**: every household in the Census Bureau's survey sample, placed in tracts so that each tract matches its published counts. The placement is done once and knows nothing about what it will be used for. The map of California subcultures is one use of it.
+Underneath is a **synthetic population**: every household in the Census Bureau's survey sample, placed in tracts so that each tract matches its published counts. The placement is done once and knows nothing about what it will be used for. The map of California is one use of it.
 
 The Census already publishes tables for single traits. The tool is useful for **combinations** nobody publishes.
 
@@ -14,7 +14,7 @@ The Census already publishes tables for single traits. The tool is useful for **
 
 - **Planning and services.** Who may need mobility help: people who have trouble walking, live alone and have no car. The Census publishes the first by tract (table B18105), but not the three together. The survey has all of them (`DPHY`, `NP`, `VEH`).
 - **Community and background.** Where people with a particular mix of language, birthplace, age and work live.
-- **Culture and art.** Cohorts as an author imagines them, which is how this project uses it.
+- **Culture and art.** Groups as an author imagines them, which is how this project uses it.
 - **Marketing.** Audiences richer than the usual categories.
 - **From a study to a map.** See below.
 
@@ -22,7 +22,7 @@ The Census already publishes tables for single traits. The tool is useful for **
 
 A study finds that some people are more likely to give a certain answer. The tool can estimate where similar people live.
 
-- **Simple version:** describe the people who gave the answer as a cohort.
+- **Simple version:** describe the people who gave the answer as a group.
 - **Better version:** use the study to estimate each person's *probability* of giving the answer, from traits both surveys ask about, and add up probabilities instead of yes or no. `allocate()` in `data-pipeline/allocation.py` already accepts any number per person, so the placement step would not change.
 
 Both have been done:

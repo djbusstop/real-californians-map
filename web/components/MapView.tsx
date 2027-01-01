@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import maplibregl, { Map as MlMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { Cohort } from "@/lib/types";
+import type { Subpopulation } from "@/lib/types";
 import { captureMap } from "@/utils/capture";
 import { tractCsv } from "@/utils/csv";
 import { buildDotLayer } from "@/utils/dotgen";
@@ -11,12 +11,12 @@ import { download } from "@/utils/download";
 import { useLayers } from "@/utils/useLayers";
 
 interface Props {
-  cohorts: Cohort[];
+  subpopulations: Subpopulation[];
 }
 
 // Internal type alias for the merged scores object: per-tract,
-// per-cohort weighted member count. Built by flattening the cohorts
-// prop; not exported because no other component needs it.
+// per-subpopulation weighted member count. Built by flattening the
+// subpopulations prop; not exported because no other component needs it.
 type Scores = Record<string, Record<string, number>>;
 
 // Geometry code property keys, in order of preference. First three are
@@ -33,15 +33,16 @@ const PUMA_CODE_KEYS = [
   "PUMA",
 ];
 
-// One dot per N units of weighted score, applied uniformly across cohorts.
-// Smaller cohorts genuinely show as fewer dots — the honest picture.
+// One dot per N units of weighted score, applied uniformly across
+// subpopulations. Smaller subpopulations genuinely show as fewer dots — the
+// honest picture.
 const DOTS_PER_UNIT = 10;
 
 const BASEMAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
 
-// Default color for any cohort id the cohorts prop does not cover (e.g.,
-// stale dots from a prior render with a different cohort set). Should
-// rarely trigger in practice.
+// Default color for any subpopulation id the subpopulations prop does not
+// cover (e.g., stale dots from a prior render with a different
+// subpopulation set). Should rarely trigger in practice.
 const FALLBACK_COLOR = "#7eaaff";
 
 // Base zoom→radius stops for the dot circle layer. The actual paint
@@ -72,30 +73,30 @@ function buildRadiusExpression(
   return interp as unknown as maplibregl.ExpressionSpecification;
 }
 
-// Build a "match" expression mapping cohort id to color from the
-// cohorts prop. Replaces the old static COLORS dict — colors now live
-// on each cohort object, so a new user-created cohort can declare its
-// own color and have it picked up automatically.
+// Build a "match" expression mapping subpopulation id to color from the
+// subpopulations prop. Replaces the old static COLORS dict — colors now
+// live on each subpopulation object, so a new user-created subpopulation
+// can declare its own color and have it picked up automatically.
 function buildColorMatchExpression(
-  cohorts: Cohort[],
+  subpopulations: Subpopulation[],
 ): maplibregl.ExpressionSpecification {
-  const args: (string | string[])[] = ["match", ["get", "subculture"]];
-  for (const c of cohorts) {
+  const args: (string | string[])[] = ["match", ["get", "subpopulation"]];
+  for (const c of subpopulations) {
     args.push(c.id, c.color);
   }
   args.push(FALLBACK_COLOR);
   return args as unknown as maplibregl.ExpressionSpecification;
 }
 
-export default function MapView({ cohorts }: Props) {
+export default function MapView({ subpopulations }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MlMap | null>(null);
   const beforeIdRef = useRef<string | undefined>(undefined);
 
-  // Cohorts that paint on the map, switched on and off in the legend. All
-  // the map computations below use this filtered list; only the legend
-  // itself reads every cohort.
-  const { visibleCohorts, toggle, clear } = useLayers(cohorts);
+  // Subpopulations that paint on the map, switched on and off in the
+  // legend. All the map computations below use this filtered list; only the
+  // legend itself reads every subpopulation.
+  const { visibleSubpopulations, toggle, clear } = useLayers(subpopulations);
 
   // Flips true once the basemap has loaded and the dots source/layer
   // are installed. The data-sync effect keys off this so it doesn't try
@@ -120,7 +121,7 @@ export default function MapView({ cohorts }: Props) {
     if (!mapRef.current) return;
     setCapturing(true);
     try {
-      const picture = await captureMap(mapRef.current, visibleCohorts);
+      const picture = await captureMap(mapRef.current, visibleSubpopulations);
       download(picture, "complex-people-map.jpg");
     } finally {
       setCapturing(false);
@@ -129,24 +130,24 @@ export default function MapView({ cohorts }: Props) {
 
   const exportCounts = () =>
     download(
-      new Blob([tractCsv(visibleCohorts)], { type: "text/csv" }),
+      new Blob([tractCsv(visibleSubpopulations)], { type: "text/csv" }),
       "complex-people-tracts.csv",
     );
 
-  // Merge per-cohort tract_scores into one Scores object that
-  // buildDotLayer expects. Each cohort's tract_scores is already in
+  // Merge per-subpopulation tract_scores into one Scores object that
+  // buildDotLayer expects. Each subpopulation's tract_scores is already in
   // {tract_geoid: {id: score}} shape, so merging is a shallow
   // tract-by-tract union.
   const mergedScores = useMemo<Scores>(() => {
     const out: Scores = {};
-    for (const c of visibleCohorts) {
+    for (const c of visibleSubpopulations) {
       for (const [tract, scoreObj] of Object.entries(c.tract_scores)) {
         if (!out[tract]) out[tract] = {};
         Object.assign(out[tract], scoreObj);
       }
     }
     return out;
-  }, [visibleCohorts]);
+  }, [visibleSubpopulations]);
 
   // Fetch tracts geometry once on mount.
   useEffect(() => {
@@ -167,16 +168,17 @@ export default function MapView({ cohorts }: Props) {
     };
   }, []);
 
-  // Generate dots for every cohort, each tagged with its id. Shuffle
+  // Generate dots for every subpopulation, each tagged with its id. Shuffle
   // the combined feature array (Fisher-Yates) so paint order is random
-  // across cohorts: no single cohort sits consistently on top.
+  // across subpopulations: no single subpopulation sits consistently on
+  // top.
   const dots = useMemo<GeoJSON.FeatureCollection>(() => {
     const all: GeoJSON.FeatureCollection = {
       type: "FeatureCollection",
       features: [],
     };
     if (!geojson) return all;
-    for (const c of visibleCohorts) {
+    for (const c of visibleSubpopulations) {
       const fc = buildDotLayer(
         geojson,
         mergedScores,
@@ -185,7 +187,7 @@ export default function MapView({ cohorts }: Props) {
         DOTS_PER_UNIT,
       );
       for (const f of fc.features) {
-        f.properties = { ...(f.properties ?? {}), subculture: c.id };
+        f.properties = { ...(f.properties ?? {}), subpopulation: c.id };
         all.features.push(f);
       }
     }
@@ -194,7 +196,7 @@ export default function MapView({ cohorts }: Props) {
       [all.features[i], all.features[j]] = [all.features[j], all.features[i]];
     }
     return all;
-  }, [geojson, mergedScores, visibleCohorts]);
+  }, [geojson, mergedScores, visibleSubpopulations]);
 
   // Initial map setup. Runs once on mount.
   useEffect(() => {
@@ -242,7 +244,7 @@ export default function MapView({ cohorts }: Props) {
       const firstSymbol = layers.find((l) => l.type === "symbol");
       beforeIdRef.current = firstSymbol?.id;
 
-      // Dots layer: single source/layer, color driven by `subculture`
+      // Dots layer: single source/layer, color driven by `subpopulation`
       // property. Initialize the source empty; the data-sync effect
       // populates it once mapReady is true. This avoids closing over a
       // stale `dots` value here.
@@ -257,10 +259,10 @@ export default function MapView({ cohorts }: Props) {
           source: "dots",
           paint: {
             "circle-radius": buildRadiusExpression(1.0),
-            // The initial color expression is built from the cohorts
-            // prop at first render; the cohorts-change effect below
+            // The initial color expression is built from the subpopulations
+            // prop at first render; the subpopulations-change effect below
             // updates it if the prop ever changes.
-            "circle-color": buildColorMatchExpression(visibleCohorts),
+            "circle-color": buildColorMatchExpression(visibleSubpopulations),
             "circle-opacity": [
               "interpolate",
               ["linear"],
@@ -320,7 +322,7 @@ export default function MapView({ cohorts }: Props) {
     );
   }, [dotScale, mapReady]);
 
-  // Rebuild the color match expression if the cohort set changes
+  // Rebuild the color match expression if the subpopulation set changes
   // or a legend row is toggled. The map is already initialized so we
   // just setPaintProperty rather than rebuilding the layer.
   useEffect(() => {
@@ -330,9 +332,9 @@ export default function MapView({ cohorts }: Props) {
     map.setPaintProperty(
       "dots-circle",
       "circle-color",
-      buildColorMatchExpression(visibleCohorts),
+      buildColorMatchExpression(visibleSubpopulations),
     );
-  }, [visibleCohorts, mapReady]);
+  }, [visibleSubpopulations, mapReady]);
 
   return (
     <div style={{ width: "100%", height: "100%", position: "relative" }}>
@@ -358,9 +360,10 @@ export default function MapView({ cohorts }: Props) {
         }}
       >
         <span className="map-info-text">
-          {dots.features.length.toLocaleString()} dots · {visibleCohorts.length}{" "}
-          subculture
-          {visibleCohorts.length === 1 ? "" : "s"} · 1 dot ≈{" "}
+          {dots.features.length.toLocaleString()} dots ·{" "}
+          {visibleSubpopulations.length}{" "}
+          group
+          {visibleSubpopulations.length === 1 ? "" : "s"} · 1 dot ≈{" "}
           {DOTS_PER_UNIT.toLocaleString()} people
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -395,7 +398,7 @@ export default function MapView({ cohorts }: Props) {
           type="button"
           className="text-button"
           onClick={exportCounts}
-          disabled={visibleCohorts.length === 0}
+          disabled={visibleSubpopulations.length === 0}
           title="save the number of people in each tract"
         >
           export
@@ -440,7 +443,7 @@ export default function MapView({ cohorts }: Props) {
       )}
       {/* Top-left stack: legend*/}
       <div
-        className="cohort-legend"
+        className="subpopulation-legend"
         style={{
           position: "absolute",
           top: 12,
@@ -493,31 +496,32 @@ export default function MapView({ cohorts }: Props) {
             <button
               type="button"
               onClick={clear}
-              disabled={visibleCohorts.length === 0}
+              disabled={visibleSubpopulations.length === 0}
               title="hide every layer"
               style={{
                 background: "transparent",
                 border: "none",
                 padding: 0,
-                cursor: visibleCohorts.length === 0 ? "default" : "pointer",
+                cursor: visibleSubpopulations.length === 0 ? "default" : "pointer",
                 fontSize: 12,
                 fontFamily: "ui-monospace, monospace",
-                color: visibleCohorts.length === 0 ? "#d1d5db" : "#6a7283",
-                textDecoration: visibleCohorts.length === 0 ? "none" : "underline",
+                color: visibleSubpopulations.length === 0 ? "#d1d5db" : "#6a7283",
+                textDecoration:
+                  visibleSubpopulations.length === 0 ? "none" : "underline",
                 flexShrink: 0,
               }}
             >
               clear
             </button>
           </div>
-          {cohorts.map((c) => {
-            const selected = visibleCohorts.includes(c);
+          {subpopulations.map((c) => {
+            const selected = visibleSubpopulations.includes(c);
             return (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => toggle(c)}
-                title={selected ? "hide cohort" : "show cohort"}
+                title={selected ? "hide group" : "show group"}
                 style={{
                   display: "flex",
                   alignItems: "center",

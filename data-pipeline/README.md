@@ -1,6 +1,6 @@
 # Complex People Population Model
 
-Python code that decides who belongs to each cohort and estimates which census tracts they live in. The method and its sources are in [METHODOLOGY.md](../METHODOLOGY.md).
+Python code that decides who belongs to each subpopulation and estimates which census tracts they live in. The method and its sources are in [METHODOLOGY.md](../METHODOLOGY.md).
 
 ## Set up
 
@@ -14,11 +14,11 @@ export CENSUS_API_KEY=your-key
 python data_prep.py
 ```
 
-`data_prep.py` downloads the survey (about 365 MB) and saves the fields listed in `pums_fields.yaml` as `cache/pums_ca.parquet`. The key is used once, to download the tract tables the first time cohorts are scored.
+`data_prep.py` downloads the survey (about 365 MB) and saves the fields listed in `pums_fields.yaml` as `cache/pums_ca.parquet`. The key is used once, to download the tract tables the first time subpopulations are scored.
 
-## Change a cohort
+## Change a subpopulation
 
-Cohorts are defined in `../web/lib/library.json`:
+Subpopulations are defined in `../web/lib/library.json`:
 
 | Key | Meaning |
 |---|---|
@@ -26,13 +26,13 @@ Cohorts are defined in `../web/lib/library.json`:
 | `required` | Conditions a person must meet to be eligible |
 | `optional` | Traits that earn points. Only a person's best matching answer to each trait counts |
 | `threshold` | Share of the available points a member must earn, 0.5 if left out |
-| `proxy_gap` | What the census cannot show about the cohort |
+| `proxy_gap` | What the census cannot show about the subpopulation |
 
-The fields are listed in [`docs/fields.md`](../docs/fields.md) and the operators in [`docs/cohort_api_spec.md`](../docs/cohort_api_spec.md#24-conditions-and-traits). After editing:
+The fields are listed in [`docs/fields.md`](../docs/fields.md) and the operators in [`docs/subpopulation_api_spec.md`](../docs/subpopulation_api_spec.md#24-conditions-and-traits). After editing:
 
-1. `python scripts/describe_cohorts.py` prints each condition beside its official Census label, to check that every code means what you intended.
+1. `python scripts/describe_subpopulations.py` prints each condition beside its official Census label, to check that every code means what you intended.
 2. `python scripts/check_robustness.py` shows how much the result depends on the threshold and the weights.
-3. `python scripts/generate_cohort_files.py` rebuilds the files the site shows.
+3. `python scripts/generate_subpopulation_files.py` rebuilds the files the site shows.
 
 **To use a field that is not loaded,** add it to `pums_fields.yaml`. The survey file is rebuilt the next time it is needed.
 
@@ -44,7 +44,7 @@ The fields are listed in [`docs/fields.md`](../docs/fields.md) and the operators
 uvicorn server:app --port 8000
 ```
 
-It takes about half a minute to start, because it places every surveyed household in tracts first. A cohort then takes about a second. The request and response are in [`docs/cohort_api_spec.md`](../docs/cohort_api_spec.md).
+It takes about half a minute to start, because it places every surveyed household in tracts first. A subpopulation then takes about a second. The request and response are in [`docs/subpopulation_api_spec.md`](../docs/subpopulation_api_spec.md).
 
 ## Saved files
 
@@ -56,9 +56,9 @@ It takes about half a minute to start, because it places every surveyed househol
 | `cache/2020_dec_dhc_*.parquet` | 2020 Census tables, read only by `tests/check_placement.py` |
 | `cache/tract_puma_crosswalk_ca.csv` | Which PUMA each tract is in |
 | `cache/tract_shp/`, `cache/state_shp/` | Boundary files |
-| `cohort_cache/response_<hash>.json` | One result per cohort definition |
+| `subpopulation_cache/response_<hash>.json` | One result per subpopulation definition |
 
-**Delete `cohort_cache/` after changing the data, the code or `tract_tables.yaml`.** Its file names depend only on the cohort definition, so old results would be reused.
+**Delete `subpopulation_cache/` after changing the data, the code or `tract_tables.yaml`.** Its file names depend only on the subpopulation definition, so old results would be reused.
 
 ## Files
 
@@ -69,15 +69,15 @@ scoring.py              Who is eligible, who fits, and PUMA totals
 tract_tables.py         Published tract counts, and the same people in the survey
 tract_tables.yaml       Which tables are used, and what each one counts
 allocation.py           Places surveyed households in tracts
-service.py              Scores one cohort from start to finish
+service.py              Scores one subpopulation from start to finish
 server.py               The HTTP service
 scripts/
-  describe_cohorts.py         Each condition beside its official label
-  check_robustness.py         How much each cohort depends on its threshold and weights
-  generate_cohort_files.py    The cohort files the site shows
-  generate_clipped_tracts.py  The tract boundaries the site shows
+  describe_subpopulations.py          Each condition beside its official label
+  check_robustness.py                 How much each subpopulation depends on its threshold and weights
+  generate_subpopulation_files.py     The subpopulation files the site shows
+  generate_clipped_tracts.py          The tract boundaries the site shows
 tests/
-  test_*.py                   Unit tests: python -m unittest discover -s tests
-  check_placement.py          Placement against published margins of error and the 2020 Census
-  smoke_latency.py            Time to load the data and score one cohort
+  test_*.py                           Unit tests: python -m unittest discover -s tests
+  check_placement.py                  Placement against published margins of error and the 2020 Census
+  smoke_latency.py                    Time to load the data and score one subpopulation
 ```

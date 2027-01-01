@@ -86,9 +86,9 @@ a {
   cursor: default;
 }
 
-/* On narrow viewports, hide the dot count / subculture count / 1 dot ≈ 10
+/* On narrow viewports, hide the dot count / group count / 1 dot ≈ 10
    people text and the leading separator dot, leaving just the slider in
-   the bottom-left card. The cohort legend
+   the bottom-left card. The subpopulation legend
    is hidden too: the screen is too narrow for a list of names. */
 @media (max-width: 768px) {
   .map-info-text {
@@ -97,7 +97,7 @@ a {
   .dot-size-separator {
     display: none;
   }
-  .cohort-legend {
+  .subpopulation-legend {
     display: none;
   }
 }

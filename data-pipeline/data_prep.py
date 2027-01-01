@@ -1,4 +1,4 @@
-"""Data preparation for the cohort scoring service.
+"""Data preparation for the subpopulation scoring service.
 
 Owns the data-prep layer of the project:
 
@@ -8,7 +8,7 @@ Owns the data-prep layer of the project:
     derived SAME_SEX household flag, and persisted as a single parquet
     artifact (cache/pums_ca.parquet, ~85 MB, ~1.85M person records).
   - The tract→PUMA crosswalk.
-  - Library reader. The cohort library lives in
+  - Library reader. The subpopulation library lives in
     web/lib/library.json; the path constant lives here for the rest
     of the stack to consume.
   - PUMS field catalog. PERSON_VARS and HOUSING_VARS, derived from
@@ -35,12 +35,13 @@ from tqdm import tqdm
 
 ROOT = Path(__file__).parent
 CACHE = ROOT / "cache"
-# Cohort library lives in the web app's lib/ directory. This is a
+# Subpopulation library lives in the web app's lib/ directory. This is a
 # deliberate monorepo choice: the frontend ships the canonical list of
-# cohorts (id, name, vibe, color, threshold, required, optional, proxy_gap),
-# and the backend's scripts read the same file. There is no separate copy to drift.
-# The `color` field is presentation-only and ignored by every backend
-# code path; the canonical_cohort_hash function explicitly excludes it.
+# subpopulations (id, name, vibe, color, threshold, required, optional,
+# proxy_gap), and the backend's scripts read the same file. There is no
+# separate copy to drift. The `color` field is presentation-only and ignored by
+# every backend code path; the canonical_subpopulation_hash function explicitly
+# excludes it.
 CONFIG = ROOT.parent / "web" / "lib" / "library.json"
 
 # ----------------------------------------------------------------------------
@@ -49,7 +50,7 @@ CONFIG = ROOT.parent / "web" / "lib" / "library.json"
 
 # PUMS field catalog. Loaded from pums_fields.yaml at import time. The lists
 # are deliberately generous: a field in the YAML gets loaded into the parquet
-# eagerly so a POSTed cohort can reference it without forcing a rebuild.
+# eagerly so a POSTed subpopulation can reference it without forcing a rebuild.
 # Derived fields (currently only SAME_SEX) are computed in fetch_pums and are
 # not enumerated in the YAML; see METHODOLOGY.md "Same-sex households".
 _PUMS_FIELDS_YAML = ROOT / "pums_fields.yaml"
@@ -128,7 +129,7 @@ def _required_parquet_columns() -> set[str]:
     the derived SAME_SEX flag (METHODOLOGY.md "Same-sex households"),
     and the join/group/weight plumbing. server.py's request validator builds its
     KNOWN_FIELDS set from PERSON_VARS + HOUSING_VARS + SAME_SEX, so a
-    user-authored cohort that names any of those fields must find them
+    user-authored subpopulation that names any of those fields must find them
     in the loaded DataFrame; if the YAML catalog grows but the parquet
     predates the addition, the validation fails here and fetch_pums
     rebuilds.
@@ -162,7 +163,7 @@ def fetch_pums() -> pd.DataFrame:
         print(f"[cache] loading {parquet_out}")
         df = pd.read_parquet(parquet_out)
         # Validation: the parquet must contain every column the running
-        # system actually depends on (cohort library fields + hardcoded
+        # system actually depends on (subpopulation library fields + hardcoded
         # plumbing). PERSON_VARS / HOUSING_VARS deliberately don't
         # participate here — see _required_parquet_columns docstring.
         required_cols = _required_parquet_columns()

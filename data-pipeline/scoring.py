@@ -1,7 +1,7 @@
-"""Per-record cohort scoring and PUMA aggregation.
+"""Per-record subpopulation scoring and PUMA aggregation.
 
 Owns the editorial layer of the pipeline: how individual PUMS person
-records get evaluated against a cohort's traits, gated by the
+records get evaluated against a subpopulation's traits, gated by the
 required ones, scored on the optional ones, thresholded into a
 binary membership indicator, and added up by PUMA.
 
@@ -15,16 +15,16 @@ import numpy as np
 import pandas as pd
 
 
-# Default membership threshold τ. A PUMS record counts as a cohort member iff
-# every required condition passes AND it earns at least this share of the points
-# available from the optional traits. Override per cohort by
-# adding `threshold:` to the cohort entry in web/lib/library.json. See
-# METHODOLOGY.md "Scoring" for rationale.
+# Default membership threshold τ. A PUMS record counts as a subpopulation
+# member iff every required condition passes AND it earns at least this share
+# of the points available from the optional traits. Override per subpopulation
+# by adding `threshold:` to the subpopulation entry in web/lib/library.json.
+# See METHODOLOGY.md "Scoring" for rationale.
 DEFAULT_MEMBERSHIP_THRESHOLD: float = 0.5
 
 
 # Track unknown fields seen during scoring so we warn once per field per run
-# rather than spamming for every cohort that uses the same typo.
+# rather than spamming for every subpopulation that uses the same typo.
 _UNKNOWN_FIELDS_WARNED: set[str] = set()
 
 # First and last PUMS code in each SOC major group (OCCP) and NAICS sector
@@ -74,7 +74,7 @@ def eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
     """Returns a 0..1 Series indicating how well each row satisfies the condition.
 
     If the named field is not in the DataFrame, returns all zeros (so the
-    cohort still scores) but prints a warning once per unique missing field.
+    subpopulation still scores) but prints a warning once per unique missing field.
     Common cause: a typo in web/lib/library.json (e.g., AGEPP for AGEP).
     """
     if cond.get("computed") == "modal":
@@ -121,8 +121,8 @@ def eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
     raise ValueError(f"Unknown operator: {op}")
 
 
-def score_subculture(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Series]:
-    """Find who is eligible for a cohort, and how well each of them fits it.
+def score_subpopulation(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Series]:
+    """Find who is eligible for a subpopulation, and how well each of them fits it.
 
     Required conditions decide who is eligible and earn nothing. Each optional
     trait is a question about one field. Its answers carry weights, and a record
@@ -134,7 +134,7 @@ def score_subculture(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Series]
     gate : pd.Series[bool]
         True if every required condition holds.
     fit_score : pd.Series[float]
-        Between 0 and 1; 0 for records that are not eligible. A cohort with no
+        Between 0 and 1; 0 for records that are not eligible. A subpopulation with no
         optional traits has nothing left to score, so everyone eligible gets 1.
 
     Sources
@@ -172,7 +172,7 @@ def score_subculture(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Series]
 def compute_membership(
     gate: pd.Series, fit_score: pd.Series, threshold: float
 ) -> pd.Series:
-    """1 for cohort members, 0 for everyone else.
+    """1 for subpopulation members, 0 for everyone else.
 
     A member is eligible and has a fit score at or above the threshold. The
     threshold is the author's judgement of how close a fit is close enough, like
@@ -180,7 +180,7 @@ def compute_membership(
     https://doi.org/10.1016/j.jpubeco.2010.11.006. Freeman (2005) calls the
     cutoff used to define gentrifying neighborhoods "admittedly arbitrary" and
     repeats the analysis with another, https://doi.org/10.1177/1078087404273341.
-    scripts/check_robustness.py does the same for each cohort.
+    scripts/check_robustness.py does the same for each subpopulation.
     """
     return (gate & (fit_score >= threshold)).astype(float)
 
@@ -188,10 +188,10 @@ def compute_membership(
 def aggregate_to_puma(df: pd.DataFrame, indicators: dict[str, pd.Series]) -> dict:
     """Weight per-record indicator series by person weight (PWGTP), sum per
     PUMA, and return:
-        { puma_code: { subculture_id: weighted_count } }
+        { puma_code: { subpopulation_id: weighted_count } }
 
     With membership as the input indicator, the output is the weighted
-    population count of cohort members per PUMA, a well-defined population
+    population count of subpopulation members per PUMA, a well-defined population
     total. Adding up the weights of everyone with a characteristic is how the
     Census Bureau says to estimate from PUMS (Accuracy of the PUMS 2019-2023,
     "Estimation"):

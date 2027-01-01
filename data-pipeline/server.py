@@ -1,12 +1,12 @@
-"""FastAPI server exposing the cohort scoring pipeline as an HTTP service.
+"""FastAPI server exposing the subpopulation scoring pipeline as an HTTP service.
 
-Implements ``POST /score`` per ``docs/cohort_api_spec.md``. Loads the
+Implements ``POST /score`` per ``docs/subpopulation_api_spec.md``. Loads the
 survey records and the household-to-tract shares once at startup and holds
-them in process memory. Per-request work is ``service.score_one_cohort()``.
+them in process memory. Per-request work is ``service.score_one_subpopulation()``.
 
 Caching:
-  - Cohort result cache (disk). Key: 12-hex content hash of the cohort
-    definition. One file per cohort (``response_<hash>.json``) holds
+  - Subpopulation result cache (disk). Key: 12-hex content hash of the subpopulation
+    definition. One file per subpopulation (``response_<hash>.json``) holds
     the full response including inline tract_scores. Cache hits read
     this file and return verbatim.
 
@@ -34,8 +34,8 @@ from data_prep import HOUSING_VARS, PERSON_VARS
 from scoring import CODE_RANGES
 from service import (
     ServerState,
-    canonical_cohort_hash,
-    score_one_cohort,
+    canonical_subpopulation_hash,
+    score_one_subpopulation,
 )
 
 
@@ -43,11 +43,11 @@ from service import (
 # Config
 # ---------------------------------------------------------------------------
 
-# Cache directory for cohort responses. One file per cohort
+# Cache directory for subpopulation responses. One file per subpopulation
 # definition (``response_<hash>.json``) holds the full response, about 350 KB.
 # The name depends only on the definition: delete the folder after changing the
 # data, the code or tract_tables.yaml.
-COHORT_CACHE_DIR = Path(__file__).parent / "cohort_cache"
+SUBPOPULATION_CACHE_DIR = Path(__file__).parent / "subpopulation_cache"
 
 # Known PUMS fields. The set is sourced from data_prep.PERSON_VARS +
 # HOUSING_VARS plus derived SAME_SEX. Used for early validation so we
@@ -120,7 +120,8 @@ class _Test(BaseModel):
 
 
 class Condition(_Test):
-    """Something a person must match to be eligible. See cohort_api_spec.md §2.4."""
+    """Something a person must match to be eligible.
+    See subpopulation_api_spec.md §2.4."""
 
     field: FieldName
 
@@ -138,8 +139,8 @@ class Trait(BaseModel):
     answers: List[Answer] = Field(..., min_length=1)
 
 
-class CohortRequest(BaseModel):
-    """POST /score request body. See cohort_api_spec.md §2.2."""
+class SubpopulationRequest(BaseModel):
+    """POST /score request body. See subpopulation_api_spec.md §2.2."""
 
     name: str
     vibe: str
@@ -163,8 +164,8 @@ class CohortRequest(BaseModel):
         return traits
 
 
-class CohortStats(BaseModel):
-    """Stats payload. See cohort_api_spec.md §3.3."""
+class SubpopulationStats(BaseModel):
+    """Stats payload. See subpopulation_api_spec.md §3.3."""
 
     weighted_member_count: int
     weighted_gate_pass: int
@@ -175,18 +176,18 @@ class CohortStats(BaseModel):
     n_pumas_total: int
 
 
-class CohortResponse(BaseModel):
-    """POST /score success response. See cohort_api_spec.md §3.1.
+class SubpopulationResponse(BaseModel):
+    """POST /score success response. See subpopulation_api_spec.md §3.1.
 
     ``tract_scores`` is the same nested ``{tract_geoid: {id: score}}``
-    shape the batch pipeline writes, so the frontend's multi-cohort
-    merge logic handles single-cohort responses verbatim.
+    shape the batch pipeline writes, so the frontend's multi-subpopulation
+    merge logic handles single-subpopulation responses verbatim.
     """
 
     id: str
     name: str
     tract_scores: Dict[str, Dict[str, float]]
-    stats: CohortStats
+    stats: SubpopulationStats
 
 
 # ---------------------------------------------------------------------------
@@ -201,7 +202,7 @@ async def lifespan(app: FastAPI):
     About half a minute once the downloads are cached. The first run can take
     several minutes because of them.
     """
-    COHORT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    SUBPOPULATION_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     print("[server] starting; loading ServerState...")
     app.state.server_state = ServerState.load()
     print("[server] ready")
@@ -212,7 +213,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Complex People Population Model API",
     description=(
-        "Single-cohort scoring service. POST a cohort definition and "
+        "Single-subpopulation scoring service. POST a subpopulation definition and "
         "receive tract-level scores plus the raw statistical diagnostics."
     ),
     version="0.1.0",
@@ -229,7 +230,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-COHORT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+SUBPOPULATION_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # ---------------------------------------------------------------------------
@@ -237,9 +238,9 @@ COHORT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 # ---------------------------------------------------------------------------
 
 
-def _response_path(cohort_hash: str) -> Path:
+def _response_path(subpopulation_hash: str) -> Path:
     """Disk location of the cached response for a given content hash."""
-    return COHORT_CACHE_DIR / f"response_{cohort_hash}.json"
+    return SUBPOPULATION_CACHE_DIR / f"response_{subpopulation_hash}.json"
 
 
 # ---------------------------------------------------------------------------
@@ -259,9 +260,9 @@ def health() -> dict:
     }
 
 
-@app.post("/score", response_model=CohortResponse)
-def score(req: CohortRequest, request: Request) -> CohortResponse:
-    """Score a single cohort end-to-end.
+@app.post("/score", response_model=SubpopulationResponse)
+def score(req: SubpopulationRequest, request: Request) -> SubpopulationResponse:
+    """Score a single subpopulation end-to-end.
 
     Cache-aware: identical computational inputs (same content hash)
     return the cached response directly from disk. Server-side timing
@@ -270,39 +271,39 @@ def score(req: CohortRequest, request: Request) -> CohortResponse:
     t0 = time.time()
     state: ServerState = request.app.state.server_state
 
-    cohort_def = req.model_dump()
-    cohort_hash = canonical_cohort_hash(cohort_def)
-    cache_file = _response_path(cohort_hash)
+    subpopulation_def = req.model_dump()
+    subpopulation_hash = canonical_subpopulation_hash(subpopulation_def)
+    cache_file = _response_path(subpopulation_hash)
 
     # Cache hit: response file holds everything (id, name, tract_scores,
     # stats). Return verbatim.
     if cache_file.exists():
         prior = json.loads(cache_file.read_text())
         elapsed_ms = int((time.time() - t0) * 1000)
-        print(f"[score] hit  {cohort_hash} ({req.name!r}): {elapsed_ms}ms")
-        return CohortResponse.model_validate(prior)
+        print(f"[score] hit  {subpopulation_hash} ({req.name!r}): {elapsed_ms}ms")
+        return SubpopulationResponse.model_validate(prior)
 
     # Cache miss: run the pipeline. The service computes the canonical
     # hash internally too, so the returned id must match the hash we
     # computed above. A mismatch would indicate the two
-    # canonical_cohort_hash callers diverged, which is a programming bug
+    # canonical_subpopulation_hash callers diverged, which is a programming bug
     # that should surface as a 500 rather than be silenced by `python -O`.
-    print(f"[score] miss {cohort_hash} ({req.name!r}): running pipeline...")
-    result = score_one_cohort(state, cohort_def)
-    if result["id"] != cohort_hash:
+    print(f"[score] miss {subpopulation_hash} ({req.name!r}): running pipeline...")
+    result = score_one_subpopulation(state, subpopulation_def)
+    if result["id"] != subpopulation_hash:
         raise HTTPException(
             status_code=500,
             detail=(
-                f"hash mismatch: server={cohort_hash} "
-                f"service={result['id']} — canonical_cohort_hash "
+                f"hash mismatch: server={subpopulation_hash} "
+                f"service={result['id']} — canonical_subpopulation_hash "
                 "diverged between server.py and service.py"
             ),
         )
 
     # Persist the full response to disk so future cache hits are O(1).
-    # Shape matches CohortResponse exactly so we can model_validate the
+    # Shape matches SubpopulationResponse exactly so we can model_validate the
     # file contents on hit without any reshaping. Best-effort: if the
-    # cache directory got removed (e.g. user did `rm -rf cohort_cache/`
+    # cache directory got removed (e.g. user did `rm -rf subpopulation_cache/`
     # to invalidate stale entries), we still serve the response and
     # accept that next request will recompute.
     try:
@@ -313,12 +314,12 @@ def score(req: CohortRequest, request: Request) -> CohortResponse:
 
     elapsed_ms = int((time.time() - t0) * 1000)
     print(
-        f"[score] miss {cohort_hash} done: "
+        f"[score] miss {subpopulation_hash} done: "
         f"{result['stats']['weighted_member_count']:,} members, "
         f"{elapsed_ms / 1000:.1f}s"
     )
 
-    return CohortResponse.model_validate(result)
+    return SubpopulationResponse.model_validate(result)
 
 
 # ---------------------------------------------------------------------------
@@ -399,7 +400,7 @@ def _format_loc(loc: tuple) -> str | None:
 
 def _classify_builtin_error_code(err_type: str, field_path: str | None) -> str:
     """Map Pydantic's built-in error types to spec error codes
-    (cohort_api_spec.md §4). Used only when the failure did not come
+    (subpopulation_api_spec.md §4). Used only when the failure did not come
     from one of our PydanticCustomError validators."""
     # Field-path-specific mappings first.
     if field_path == "threshold":

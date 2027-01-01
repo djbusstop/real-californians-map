@@ -1,12 +1,12 @@
-# Cohort API
+# Subpopulation API
 
-The scoring service (`data-pipeline/server.py`) gives access to the Complex People Population Model. It takes a cohort definition and returns how many of its members are estimated to live in each California census tract. The method is in [METHODOLOGY.md](../METHODOLOGY.md).
+The scoring service (`data-pipeline/server.py`) gives access to the Complex People Population Model. It takes a subpopulation definition and returns how many of its members are estimated to live in each California census tract. The method is in [METHODOLOGY.md](../METHODOLOGY.md).
 
 ## 1. Endpoints
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /score` | Score one cohort |
+| `POST /score` | Score one subpopulation |
 | `GET /health` | Returns `{"status": "ok", "pums_records": 1853429}` once the service is ready |
 
 Requests are accepted from any origin, without authentication.
@@ -48,7 +48,7 @@ Requests are accepted from any origin, without authentication.
 | `required` | list of conditions | yes | Who is eligible. At least one |
 | `optional` | list of traits | no | What earns points. Without any, everyone eligible is a member |
 | `threshold` | number | no | Share of the available points a member must earn, above 0 and up to 1. Default 0.5 |
-| `proxy_gap` | string | no | What the census cannot show about the cohort |
+| `proxy_gap` | string | no | What the census cannot show about the subpopulation |
 
 Only `required`, `optional` and `threshold` affect the result. Other keys are ignored.
 
@@ -87,7 +87,7 @@ Each field can appear in only one trait. It can also appear in `required`. The f
 
 A blank field matches nothing. The occupation groups and industry sectors are listed in [fields.md](fields.md#work-and-commuting).
 
-### 2.5 The cohort ID
+### 2.5 The subpopulation ID
 
 The ID is the first 12 characters of the SHA-256 hash of `threshold`, `required` and `optional`. These differences do not change it:
 
@@ -124,9 +124,9 @@ The ID is the first 12 characters of the SHA-256 hash of `threshold`, `required`
 
 | Key | Meaning |
 |---|---|
-| `id` | The cohort ID (section 2.5) |
+| `id` | The subpopulation ID (section 2.5) |
 | `name` | The name sent the first time this definition was scored |
-| `tract_scores` | Estimated members in each tract, to one decimal, by 11-digit tract code and cohort ID. Tracts that round to zero are left out |
+| `tract_scores` | Estimated members in each tract, to one decimal, by 11-digit tract code and subpopulation ID. Tracts that round to zero are left out |
 | `stats` | Summary figures |
 
 ### 3.3 Summary figures
@@ -149,7 +149,7 @@ With PUMA counts `x_1 ≤ … ≤ x_n`, the Gini coefficient is
 G = 2 · Σ_i (i · x_i) / (n · Σ_i x_i) − (n + 1) / n
 ```
 
-A cohort with no members returns zero for every figure except `n_pumas_total`, and no tracts.
+A subpopulation with no members returns zero for every figure except `n_pumas_total`, and no tracts.
 
 ## 4. Errors
 
@@ -180,7 +180,7 @@ The values given to the other operators are not checked. A failure while scoring
 
 ## 5. Saved results
 
-Each response is saved as `data-pipeline/cohort_cache/response_<id>.json`, about 350 KB, and returned the next time the same definition is sent. Results are not cleared automatically: delete the folder after changing the data, the code or `tract_tables.yaml`.
+Each response is saved as `data-pipeline/subpopulation_cache/response_<id>.json`, about 350 KB, and returned the next time the same definition is sent. Results are not cleared automatically: delete the folder after changing the data, the code or `tract_tables.yaml`.
 
 ## Reference
 

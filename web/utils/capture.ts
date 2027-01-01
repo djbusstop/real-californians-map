@@ -1,5 +1,5 @@
 import type { Map as MlMap } from "maplibre-gl";
-import type { Cohort } from "@/lib/types";
+import type { Subpopulation } from "@/lib/types";
 
 // Pixels on the picture's long side: 11 inches at 300 dots per inch.
 const LONG_SIDE = 3300;
@@ -16,10 +16,10 @@ const FONT = "ui-monospace, monospace";
 const CARD = "rgba(255,255,255,0.85)";
 
 // Make a print-quality JPEG of the current view, with a legend of the given
-// cohorts and the map credits.
+// subpopulations and the map credits.
 export async function captureMap(
   map: MlMap,
-  cohorts: Cohort[],
+  subpopulations: Subpopulation[],
 ): Promise<Blob> {
   const { clientWidth: width, clientHeight: height } = map.getCanvas();
   const canvas = await drawMap(map, LONG_SIDE / Math.max(width, height));
@@ -28,7 +28,7 @@ export async function captureMap(
   const ctx = canvas.getContext("2d")!;
   ctx.scale(canvas.width / width, canvas.height / height);
   ctx.textBaseline = "middle";
-  if (cohorts.length > 0) drawLegend(ctx, cohorts);
+  if (subpopulations.length > 0) drawLegend(ctx, subpopulations);
   drawCredits(ctx, width, height);
 
   return new Promise((resolve, reject) =>
@@ -61,14 +61,17 @@ function drawMap(map: MlMap, pixelRatio: number): Promise<HTMLCanvasElement> {
   });
 }
 
-function drawLegend(ctx: CanvasRenderingContext2D, cohorts: Cohort[]) {
+function drawLegend(
+  ctx: CanvasRenderingContext2D,
+  subpopulations: Subpopulation[],
+) {
   ctx.font = `12px ${FONT}`;
   const textWidth = Math.max(
-    ...cohorts.map((c) => ctx.measureText(c.name).width),
+    ...subpopulations.map((c) => ctx.measureText(c.name).width),
   );
   ctx.fillStyle = CARD;
-  ctx.fillRect(12, 12, textWidth + 34, cohorts.length * 20 + 8);
-  cohorts.forEach((c, i) => {
+  ctx.fillRect(12, 12, textWidth + 34, subpopulations.length * 20 + 8);
+  subpopulations.forEach((c, i) => {
     const y = 26 + i * 20;
     ctx.fillStyle = c.color;
     ctx.beginPath();

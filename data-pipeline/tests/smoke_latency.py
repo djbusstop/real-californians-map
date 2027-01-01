@@ -1,6 +1,6 @@
-"""Smoke / latency test for the single-cohort scoring service.
+"""Smoke / latency test for the single-subpopulation scoring service.
 
-Runs ServerState.load() then scores a known cohort (queer_leftist) and
+Runs ServerState.load() then scores a known subpopulation (queer_leftist) and
 times each phase. Prints a summary and exits 0 on PASS, 1 on MISS.
 
 Run from anywhere:
@@ -23,12 +23,12 @@ _DATA_PIPELINE_DIR = Path(__file__).resolve().parent.parent
 if str(_DATA_PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(_DATA_PIPELINE_DIR))
 
-from service import ServerState, score_one_cohort  # noqa: E402
+from service import ServerState, score_one_subpopulation  # noqa: E402
 
 
 LIBRARY_JSON = _DATA_PIPELINE_DIR.parent / "web" / "lib" / "library.json"
 LATENCY_TARGET_S = 60.0
-TEST_COHORT_ID = "queer_leftist"
+TEST_SUBPOPULATION_ID = "queer_leftist"
 
 
 def main() -> int:
@@ -41,18 +41,20 @@ def main() -> int:
 
     library = json.loads(LIBRARY_JSON.read_text())
     try:
-        test_cohort = next(s for s in library if s["id"] == TEST_COHORT_ID)
+        test_subpopulation = next(
+            s for s in library if s["id"] == TEST_SUBPOPULATION_ID
+        )
     except StopIteration:
         print(
-            f"ERROR: cohort {TEST_COHORT_ID!r} not in {LIBRARY_JSON}; "
-            f"either change TEST_COHORT_ID or check the library file.",
+            f"ERROR: subpopulation {TEST_SUBPOPULATION_ID!r} not in {LIBRARY_JSON}; "
+            f"either change TEST_SUBPOPULATION_ID or check the library file.",
             file=sys.stderr,
         )
         return 2
 
     print("=== Cold run ===", flush=True)
     t0 = time.time()
-    result = score_one_cohort(state, test_cohort)
+    result = score_one_subpopulation(state, test_subpopulation)
     t_cold = time.time() - t0
     print(f"TOTAL cold: {t_cold:.1f}s", flush=True)
     print(f"id: {result['id']}", flush=True)
@@ -73,16 +75,16 @@ def main() -> int:
     print(f"tract_scores entries: {len(result['tract_scores'])}", flush=True)
     print(flush=True)
 
-    print("=== Warm run (same cohort) ===", flush=True)
+    print("=== Warm run (same subpopulation) ===", flush=True)
     t0 = time.time()
-    result2 = score_one_cohort(state, test_cohort)
+    result2 = score_one_subpopulation(state, test_subpopulation)
     t_warm = time.time() - t0
     print(f"TOTAL warm: {t_warm:.1f}s", flush=True)
     print(f"hash match: {result['id'] == result2['id']}", flush=True)
     print(flush=True)
 
     print("=== Latency target ===", flush=True)
-    print(f"Target: under {LATENCY_TARGET_S:.0f}s per cohort", flush=True)
+    print(f"Target: under {LATENCY_TARGET_S:.0f}s per subpopulation", flush=True)
     cold_pass = t_cold < LATENCY_TARGET_S
     warm_pass = t_warm < LATENCY_TARGET_S
     print(f"Cold: {t_cold:.1f}s -> {'PASS' if cold_pass else 'MISS'}", flush=True)

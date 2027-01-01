@@ -1,4 +1,4 @@
-"""Who counts as a member of a cohort."""
+"""Who counts as a member of a subpopulation."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ if str(_DATA_PIPELINE_DIR) not in sys.path:
 
 from pydantic import ValidationError  # noqa: E402
 
-from scoring import compute_membership, score_subculture  # noqa: E402
-from server import CohortRequest  # noqa: E402
+from scoring import compute_membership, score_subpopulation  # noqa: E402
+from server import SubpopulationRequest  # noqa: E402
 
 ADULT = {"field": "AGEP", "op": "gte", "value": 18}
 RENTS = {"field": "TEN", "answers": [{"op": "eq", "value": 3, "weight": 3}]}
@@ -28,7 +28,7 @@ PEOPLE = pd.DataFrame(
 
 
 def fit(*optional):
-    return score_subculture(PEOPLE, {"required": [ADULT], "optional": optional})
+    return score_subpopulation(PEOPLE, {"required": [ADULT], "optional": optional})
 
 
 def members(threshold, *optional):
@@ -61,7 +61,7 @@ class TestMembership(unittest.TestCase):
 class TestDefinitionShape(unittest.TestCase):
     def errors(self, **definition):
         with self.assertRaises(ValidationError) as caught:
-            CohortRequest(name="", vibe="", **definition)
+            SubpopulationRequest(name="", vibe="", **definition)
         return [e["type"] for e in caught.exception.errors()]
 
     def test_a_field_can_only_be_one_optional_trait(self):

@@ -31,13 +31,13 @@ export function randomPointsInGeometry(
   return out;
 }
 
-// Build a FeatureCollection of dots for a given subculture.
-// scores: { tract_geoid: { subculture_id: weighted_population } }
+// Build a FeatureCollection of dots for a given subpopulation.
+// scores: { tract_geoid: { subpopulation_id: weighted_population } }
 // dotsPerUnit: how many score-units each dot represents. Larger = fewer dots.
 export function buildDotLayer(
   geojson: GeoJSON.FeatureCollection,
   scores: Record<string, Record<string, number>>,
-  subcultureId: string,
+  subpopulationId: string,
   pumaCodeKeys: string[],
   dotsPerUnit: number
 ): GeoJSON.FeatureCollection {
@@ -52,7 +52,7 @@ export function buildDotLayer(
       }
     }
     if (!code) continue;
-    const score = scores[code]?.[subcultureId] ?? 0;
+    const score = scores[code]?.[subpopulationId] ?? 0;
     const n = Math.round(score / dotsPerUnit);
     if (n <= 0) continue;
     const geom = f.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;

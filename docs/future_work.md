@@ -4,9 +4,9 @@ None of these is built. [METHODOLOGY.md](../METHODOLOGY.md) describes what is.
 
 ## Group traits into themes
 
-**Now.** Every optional trait stands alone in one long list. Queer leftist has 31, and several measure nearly the same thing, such as household income, personal income and the poverty ratio. Across all cohorts, 13 of 115 optional traits barely change who gets in (removing one changes under 5% of members).
+**Now.** Every optional trait stands alone in one long list. Queer leftist has 31, and several measure nearly the same thing, such as household income, personal income and the poverty ratio. Across all groups, 13 of 115 optional traits barely change who gets in (removing one changes under 5% of members).
 
-**Idea.** Sort traits into a few themes such as work, home, household and money. Give each theme a weight and divide it among its traits. Drop traits that do nothing, and write a reason for each one that stays. A cohort builder could then ask about a few themes instead of dozens of traits.
+**Idea.** Sort traits into a few themes such as work, home, household and money. Give each theme a weight and divide it among its traits. Drop traits that do nothing, and write a reason for each one that stays. A group builder could then ask about a few themes instead of dozens of traits.
 
 **Literature**
 - Alkire et al. (2015), *Multidimensional Poverty Measurement and Analysis*, [ch. 5](https://ophi.org.uk/sites/default/files/OPHIWP086_Ch5.pdf): weights nested in themes, then a cutoff on the weighted sum. [Ch. 8](https://ophi.org.uk/sites/default/files/2024-03/OPHIWP089_Ch8.pdf): testing whether results survive other reasonable weights and cutoffs.
@@ -33,11 +33,11 @@ None of these is built. [METHODOLOGY.md](../METHODOLOGY.md) describes what is.
 
 ## Show margins of error
 
-**Now.** Each cohort's total for a PUMA is a single number from the survey, and some rest on only a few surveyed people. [METHODOLOGY.md](../METHODOLOGY.md) gives the typical error, but nothing calculates it for each cohort and area. The map shows dots and no area counts, so there is nowhere to show one.
+**Now.** Each group's total for a PUMA is a single number from the survey, and some rest on only a few surveyed people. [METHODOLOGY.md](../METHODOLOGY.md) gives the typical error, but nothing calculates it for each group and area. The map shows dots and no area counts, so there is nowhere to show one.
 
-**When.** Once the site shows counts for areas, or people can build their own cohorts.
+**When.** Once the site shows counts for areas, or people can build their own groups.
 
-**Idea.** The survey file we already download has 80 extra sets of weights, made for this. Recount the cohort with each set, and the spread gives the margin. It changes no count and no dot. Two things to be careful about:
+**Idea.** The survey file we already download has 80 extra sets of weights, made for this. Recount the group with each set, and the spread gives the margin. It changes no count and no dot. Two things to be careful about:
 - It covers PUMAs, counties and the state. A tract count is also uncertain because of where people are placed, which these weights do not measure.
 - Mark wide margins rather than drawing a "low" and a "high" map. Every area being at its low end at once is very unlikely, so such maps would exaggerate the doubt about the whole state.
 

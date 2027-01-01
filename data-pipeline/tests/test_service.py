@@ -23,13 +23,13 @@ if str(_DATA_PIPELINE_DIR) not in sys.path:
 
 from service import (  # noqa: E402
     _normalize_value,
-    canonical_cohort_hash,
+    canonical_subpopulation_hash,
     compute_gini,
 )
 
 
-def _base_cohort() -> dict:
-    """A small, valid cohort definition used as the starting point for
+def _base_subpopulation() -> dict:
+    """A small, valid subpopulation definition used as the starting point for
     most hash-stability tests."""
     return {
         "name": "test",
@@ -39,91 +39,117 @@ def _base_cohort() -> dict:
     }
 
 
-class TestCanonicalCohortHash(unittest.TestCase):
+class TestCanonicalSubpopulationHash(unittest.TestCase):
     """Verify the hash treats cosmetic differences as equivalent and
-    semantic differences as distinct, per cohort_api_spec.md §2.5."""
+    semantic differences as distinct, per subpopulation_api_spec.md §2.5."""
 
     def test_name_does_not_affect_hash(self):
-        a = _base_cohort()
+        a = _base_subpopulation()
         b = {**a, "name": "different name"}
-        self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
+        self.assertEqual(
+            canonical_subpopulation_hash(a), canonical_subpopulation_hash(b)
+        )
 
     def test_vibe_does_not_affect_hash(self):
-        a = _base_cohort()
+        a = _base_subpopulation()
         b = {**a, "vibe": "different vibe"}
-        self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
+        self.assertEqual(
+            canonical_subpopulation_hash(a), canonical_subpopulation_hash(b)
+        )
 
     def test_proxy_gap_does_not_affect_hash(self):
-        a = _base_cohort()
+        a = _base_subpopulation()
         b = {**a, "proxy_gap": "this is a documentation field only"}
-        self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
+        self.assertEqual(
+            canonical_subpopulation_hash(a), canonical_subpopulation_hash(b)
+        )
 
     def test_required_order_does_not_affect_hash(self):
-        a = _base_cohort()
+        a = _base_subpopulation()
         a["required"] = [
             {"field": "AGEP", "op": "gte", "value": 18},
             {"field": "SEX", "op": "eq", "value": 1},
         ]
         b = {**a, "required": list(reversed(a["required"]))}
-        self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
+        self.assertEqual(
+            canonical_subpopulation_hash(a), canonical_subpopulation_hash(b)
+        )
 
     def test_in_value_order_does_not_affect_hash(self):
         """`in` is order-insensitive — [1,2,3] and [3,2,1] mean the same
         thing. _normalize_value sorts these before hashing."""
-        a = _base_cohort()
+        a = _base_subpopulation()
         a["required"] = [
             {"field": "RAC1P", "op": "in", "value": [1, 2, 3]}
         ]
         b = {**a, "required": [
             {"field": "RAC1P", "op": "in", "value": [3, 2, 1]}
         ]}
-        self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
+        self.assertEqual(
+            canonical_subpopulation_hash(a), canonical_subpopulation_hash(b)
+        )
 
     def test_in_value_duplicates_collapsed(self):
-        a = _base_cohort()
+        a = _base_subpopulation()
         a["required"] = [
             {"field": "RAC1P", "op": "in", "value": [1, 2]}
         ]
         b = {**a, "required": [
             {"field": "RAC1P", "op": "in", "value": [1, 2, 2, 1]}
         ]}
-        self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
+        self.assertEqual(
+            canonical_subpopulation_hash(a), canonical_subpopulation_hash(b)
+        )
 
     def test_range_value_order_is_significant(self):
         """`range` is positional — [25, 65] and [65, 25] are NOT equivalent."""
-        a = _base_cohort()
+        a = _base_subpopulation()
         a["required"] = [
             {"field": "AGEP", "op": "range", "value": [25, 65]}
         ]
         b = {**a, "required": [
             {"field": "AGEP", "op": "range", "value": [65, 25]}
         ]}
-        self.assertNotEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
+        self.assertNotEqual(
+            canonical_subpopulation_hash(a), canonical_subpopulation_hash(b)
+        )
 
     def test_order_of_traits_and_answers_does_not_affect_hash(self):
         own = {"op": "eq", "value": 1, "weight": 0.5}
         rent = {"op": "eq", "value": 3, "weight": 2}
         car = {"field": "VEH", "answers": [{"op": "eq", "value": 0, "weight": 1}]}
-        a = {**_base_cohort(), "optional": [{"field": "TEN", "answers": [own, rent]}, car]}
-        b = {**_base_cohort(), "optional": [car, {"field": "TEN", "answers": [rent, own]}]}
-        self.assertEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
+        a = {
+            **_base_subpopulation(),
+            "optional": [{"field": "TEN", "answers": [own, rent]}, car],
+        }
+        b = {
+            **_base_subpopulation(),
+            "optional": [car, {"field": "TEN", "answers": [rent, own]}],
+        }
+        self.assertEqual(
+            canonical_subpopulation_hash(a), canonical_subpopulation_hash(b)
+        )
 
     def test_weight_change_affects_hash(self):
         a, b = (
-            {**_base_cohort(), "optional": [
+            {**_base_subpopulation(), "optional": [
                 {"field": "TEN", "answers": [{"op": "eq", "value": 1, "weight": w}]}
             ]}
             for w in (1, 2)
         )
-        self.assertNotEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
+        self.assertNotEqual(
+            canonical_subpopulation_hash(a), canonical_subpopulation_hash(b)
+        )
 
     def test_threshold_change_affects_hash(self):
-        a = _base_cohort()
+        a = _base_subpopulation()
         b = {**a, "threshold": 0.7}
-        self.assertNotEqual(canonical_cohort_hash(a), canonical_cohort_hash(b))
+        self.assertNotEqual(
+            canonical_subpopulation_hash(a), canonical_subpopulation_hash(b)
+        )
 
     def test_hash_length_is_12_hex(self):
-        h = canonical_cohort_hash(_base_cohort())
+        h = canonical_subpopulation_hash(_base_subpopulation())
         self.assertEqual(len(h), 12)
         self.assertTrue(all(c in "0123456789abcdef" for c in h))
 
