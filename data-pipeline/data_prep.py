@@ -6,13 +6,10 @@ Owns the data-prep layer of the project:
     household records for California, ACS 2019-2023 5-Year vintage)
     are downloaded once, joined on SERIALNO, augmented with the
     derived SAME_SEX household flag, and persisted as a single parquet
-    artifact (cache/pums_ca.parquet, ~85 MB, ~1.85M person records).
+    artifact (cache/census/pums_ca.parquet, ~85 MB, ~1.85M person records).
   - The tract→PUMA crosswalk.
-  - Library reader. The subpopulation library lives in
-    web/lib/library.json; the path constant lives here for the rest
-    of the stack to consume.
   - PUMS field catalog. PERSON_VARS and HOUSING_VARS, derived from
-    pums_fields.yaml at import time.
+    config/pums_fields.yaml at import time.
   - main(). Slim CLI entrypoint that calls fetch_pums() to
     materialise the parquet. Run it once on a fresh checkout, or
     after adding fields to pums_fields.yaml.
@@ -33,16 +30,7 @@ import requests
 import yaml
 from tqdm import tqdm
 
-ROOT = Path(__file__).parent
-CACHE = ROOT / "cache"
-# Subpopulation library lives in the web app's lib/ directory. This is a
-# deliberate monorepo choice: the frontend ships the canonical list of
-# subpopulations (id, name, vibe, color, threshold, required, optional,
-# proxy_gap), and the backend's scripts read the same file. There is no
-# separate copy to drift. The `color` field is presentation-only and ignored by
-# every backend code path; the canonical_subpopulation_hash function explicitly
-# excludes it.
-CONFIG = ROOT.parent / "web" / "lib" / "library.json"
+from paths import CENSUS_CACHE, CONFIG
 
 # ----------------------------------------------------------------------------
 # Constants. Scoring constants (membership threshold) live in scoring.py.
@@ -53,9 +41,7 @@ CONFIG = ROOT.parent / "web" / "lib" / "library.json"
 # eagerly so a POSTed subpopulation can reference it without forcing a rebuild.
 # Derived fields (currently only SAME_SEX) are computed in fetch_pums and are
 # not enumerated in the YAML; see METHODOLOGY.md "Same-sex households".
-_PUMS_FIELDS_YAML = ROOT / "pums_fields.yaml"
-with _PUMS_FIELDS_YAML.open() as _f:
-    _CATALOG = yaml.safe_load(_f)
+_CATALOG = yaml.safe_load((CONFIG / "pums_fields.yaml").read_text())
 
 INFLATION_FACTORS: dict[str, list[str]] = _CATALOG["inflation_factors"]
 PERSON_VARS: list[str] = list(_CATALOG["person_vars"])
@@ -158,7 +144,7 @@ def fetch_pums() -> pd.DataFrame:
     If a cached parquet lacks a column the catalog lists, it is regenerated
     rather than silently used incomplete.
     """
-    parquet_out = CACHE / "pums_ca.parquet"
+    parquet_out = CENSUS_CACHE / "pums_ca.parquet"
     if parquet_out.exists():
         print(f"[cache] loading {parquet_out}")
         df = pd.read_parquet(parquet_out)
@@ -173,8 +159,8 @@ def fetch_pums() -> pd.DataFrame:
         print(f"[cache] cached parquet lacks columns {missing}; regenerating")
         parquet_out.unlink()
 
-    person_zip = _download(PUMS_PERSON_URL, CACHE / "pums_persons_ca.zip")
-    housing_zip = _download(PUMS_HOUSING_URL, CACHE / "pums_housing_ca.zip")
+    person_zip = _download(PUMS_PERSON_URL, CENSUS_CACHE / "pums_persons_ca.zip")
+    housing_zip = _download(PUMS_HOUSING_URL, CENSUS_CACHE / "pums_housing_ca.zip")
 
     print("[parse] reading person records...")
     persons = _read_pums_csv(person_zip, set(PERSON_VARS))
@@ -215,7 +201,7 @@ def fetch_pums() -> pd.DataFrame:
 
     _to_2023_dollars(df)
 
-    CACHE.mkdir(exist_ok=True)
+    CENSUS_CACHE.mkdir(parents=True, exist_ok=True)
     df.to_parquet(parquet_out)
     print(f"[save] wrote {parquet_out}")
     return df
@@ -234,14 +220,14 @@ def fetch_tract_puma_crosswalk() -> pd.DataFrame:
     PUMS records carry a PUMA id, not a tract id. This lists the tracts each
     PUMA's households could be in; allocation.py divides them up.
     """
-    cached = CACHE / "tract_puma_crosswalk_ca.csv"
+    cached = CENSUS_CACHE / "tract_puma_crosswalk_ca.csv"
     if cached.exists():
         return pd.read_csv(cached, dtype=str)
 
     print(f"[fetch] {TRACT_PUMA_CROSSWALK_URL}")
     r = requests.get(TRACT_PUMA_CROSSWALK_URL, timeout=120)
     r.raise_for_status()
-    raw = CACHE / "tract_puma_crosswalk_raw.txt"
+    raw = CENSUS_CACHE / "tract_puma_crosswalk_raw.txt"
     raw.write_bytes(r.content)
     df = pd.read_csv(raw, dtype=str)
     # Column names vary slightly across vintages; normalize.

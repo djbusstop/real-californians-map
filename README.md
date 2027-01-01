@@ -37,6 +37,7 @@ Reload the page to see the result.
 | [`data-pipeline/`](./data-pipeline/README.md) | The Complex People Population Model: Python code that scores groups and places people in tracts |
 | [`METHODOLOGY.md`](./METHODOLOGY.md) | Data, method, checks, limitations and references |
 | [`docs/fields.md`](./docs/fields.md) | The survey fields a group can use |
+| [`docs/inputs.md`](./docs/inputs.md) | The same fields grouped into the questions a person would ask |
 | [`docs/subpopulation_api_spec.md`](./docs/subpopulation_api_spec.md) | The scoring service's request and response |
 | [`docs/future_work.md`](./docs/future_work.md), [`docs/product_ideas.md`](./docs/product_ideas.md) | Ideas for later |
 

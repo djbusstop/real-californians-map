@@ -23,6 +23,7 @@ import pandas as pd
 from allocation import PumaShares, allocate, fit_shares
 from data_prep import fetch_pums, fetch_tract_puma_crosswalk
 from scoring import (
+    CODE_GROUPS,
     DEFAULT_MEMBERSHIP_THRESHOLD,
     aggregate_to_puma,
     compute_membership,
@@ -66,7 +67,7 @@ class ServerState:
 # hashing so two definitions that differ only in list order hash the same.
 # `range` is excluded deliberately: its value is a positional [min, max]
 # pair where order is meaningful.
-_SET_VALUED_OPS = {"in", "occupation_soc_major", "industry_naics"}
+_SET_VALUED_OPS = {"in", *CODE_GROUPS}
 
 
 def _normalize_value(op: str, value: Any) -> Any:
@@ -91,8 +92,8 @@ def canonical_subpopulation_hash(subpopulation_def: dict) -> str:
 
     Normalization handles cosmetic differences that should NOT produce
     different hashes:
-      - required conditions, optional traits, and the answers within a trait:
-        order does not matter
+      - required entries, the conditions within `any`, optional traits, and the
+        answers within a trait: order does not matter
       - `value` for set-valued ops (in, occupation_soc_major, industry_naics):
         sorted, deduplicated
       - `weight` rounded to two decimals
@@ -107,7 +108,15 @@ def canonical_subpopulation_hash(subpopulation_def: dict) -> str:
     def in_order(entries: list[dict]) -> list[dict]:
         return sorted(entries, key=lambda e: json.dumps(e, sort_keys=True))
 
-    required = [{"field": c["field"], **test(c)} for c in subpopulation_def["required"]]
+    def condition(entry: dict) -> dict[str, Any]:
+        return {"field": entry["field"], **test(entry)}
+
+    def requirement(entry: dict) -> dict[str, Any]:
+        if "any" in entry:
+            return {"any": in_order([condition(c) for c in entry["any"]])}
+        return condition(entry)
+
+    required = [requirement(entry) for entry in subpopulation_def["required"]]
     optional = [
         {
             "field": trait["field"],

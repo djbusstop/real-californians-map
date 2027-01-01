@@ -28,14 +28,14 @@ from pathlib import Path
 import requests
 from tqdm import tqdm
 
-# Make data_prep importable regardless of CWD. The script lives at
-# data-pipeline/scripts/generate_clipped_tracts.py; data_prep.py is one
+# Make paths importable regardless of CWD. The script lives at
+# data-pipeline/scripts/generate_clipped_tracts.py; paths.py is one
 # level up.
 _DATA_PIPELINE_DIR = Path(__file__).resolve().parent.parent
 if str(_DATA_PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(_DATA_PIPELINE_DIR))
 
-from data_prep import CACHE  # noqa: E402
+from paths import CENSUS_CACHE  # noqa: E402
 
 
 # Frontend public assets folder. MapView fetches /data/tracts_ca.geojson
@@ -85,7 +85,7 @@ def _stream_zip_to_dir(url: str, dest_dir: Path) -> None:
 def _load_tract_shapefile():
     """Download and extract the CA tract shapefile if needed, then return
     an EPSG:4326 GeoDataFrame."""
-    extract_dir = CACHE / "tract_shp"
+    extract_dir = CENSUS_CACHE / "tract_shp"
     extract_dir.mkdir(parents=True, exist_ok=True)
 
     if not any(extract_dir.glob("*.shp")):
@@ -126,7 +126,7 @@ def _fetch_ca_land_polygon():
             r = requests.get(url, timeout=120)
             r.raise_for_status()
             z = zipfile.ZipFile(BytesIO(r.content))
-            extract = CACHE / "state_shp"
+            extract = CENSUS_CACHE / "state_shp"
             extract.mkdir(parents=True, exist_ok=True)
             z.extractall(extract)
             shp = next(extract.glob("*.shp"))

@@ -42,7 +42,7 @@ All data is from the U.S. Census Bureau.
 
 The fields a definition can use are listed in [docs/fields.md](docs/fields.md).
 
-**Coded answers.** PUMS stores most answers as numbers. Their meaning is set by the Census Bureau's [data dictionary](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2019-2023.txt) and [code lists](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/code_lists/ACSPUMS2019_2023CodeLists.xlsx). `data-pipeline/scripts/describe_subpopulations.py` prints each subpopulation condition beside its official label and fails on a code that does not exist. The occupation and industry groups in `scoring.py` agree with the official SOC and NAICS codes on all 1,100,441 California records that have a job or industry code.
+**Coded answers.** PUMS stores most answers as numbers. Their meaning is set by the Census Bureau's [data dictionary](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2019-2023.txt) and [code lists](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/code_lists/ACSPUMS2019_2023CodeLists.xlsx). `data-pipeline/scripts/describe_subpopulations.py` prints each subpopulation condition beside its official label and fails on a code that does not exist. The occupation and industry groups are listed in `data-pipeline/config/code_groups.yaml`. `data-pipeline/tests/test_inputs.py` checks that they agree with the SOC and NAICS codes on all 1,100,441 California records with a job or industry code. 9,215 of those records are of unemployed people who last worked five or more years ago, or never, and they are in no group.
 
 **Dollar amounts.** All dollar fields are converted to 2023 dollars with the factors supplied on each record, `ADJINC` for income and `ADJHSG` for housing costs and property value, as the [PUMS User Guide](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/2019_2023ACS_PUMS_User_Guide.pdf) (p. 17) requires. The published tract tables are in 2023 dollars too. As a check, the records give 2.63 million California households with incomes of $200,000 or more, against 2.61 million published (table B19001).
 
@@ -52,7 +52,7 @@ The fields a definition can use are listed in [docs/fields.md](docs/fields.md).
 
 Each subpopulation is a record in `web/lib/library.json`:
 
-- **Required conditions** (`required`) decide who is eligible. A person must meet all of them, and they earn no points.
+- **Required conditions** (`required`) decide who is eligible. A person must meet all of them, and they earn no points. An entry can also be a list of conditions under `any`, and then meeting one of them is enough.
 - **Optional traits** (`optional`) decide who fits. Each trait is about one survey field and has one or more answers, each worth a number of points (its `weight`).
 - **The threshold** (`threshold`), written τ below, is the share of the available points a member must earn. The default is 0.5.
 - **The proxy gap** (`proxy_gap`) says what the census cannot show about the subpopulation.
@@ -100,7 +100,7 @@ An answer can equal a value, be one of several, fall in a range, be at least or 
 
 ### Who is a member
 
-A person is **eligible** if they meet every required condition. For each optional trait, they earn the weight of their best matching answer, or nothing. Their **fit** is the points earned as a share of the most the traits can give. An eligible person whose fit reaches τ is a member:
+A person is **eligible** if they meet every entry in `required`. For each optional trait, they earn the weight of their best matching answer, or nothing. Their **fit** is the points earned as a share of the most the traits can give. An eligible person whose fit reaches τ is a member:
 
 ```
 points(person, trait) = the highest weight among the answers that match, or 0
@@ -117,6 +117,8 @@ A fit score is not a probability: 0.6 means a person earns 60% of the points, no
 ### Sources for the rule
 
 **Conditions, then a weighted score.** The UK government measures child poverty with a rule of this kind. A child is in "low income and material deprivation" if household income is below a set level and a deprivation score is 25 or more out of 100. The score adds up the weights of the things the family cannot afford and divides by the most it could be ([DWP 2024](https://www.gov.uk/government/statistics/households-below-average-income-for-financial-years-ending-1995-to-2023/households-below-average-income-series-quality-and-methodology-information-report-fye-2023)). Land suitability analysis combines yes/no constraints and weighted factors in the same way (Eastman 1999). Freeman (2005) first finds the neighborhoods that could gentrify and then tests which did.
+
+**OR inside an entry, AND between entries.** Every mix of AND and OR can be written in this form, known in logic as conjunctive normal form (Franks 2023, section 2.1.1). Systematic reviews use it to set out which studies they search for: terms for one concept are joined with OR, and the concepts with AND (Lefebvre et al. 2025, section 4.4.2).
 
 **Weights set by judgement.** Each subpopulation's author chooses its weights. Schreiner (2011) notes that accurate poverty scorecards are often built from expert judgement alone. Alkire & Foster (2011) leave the weights in their poverty measure to judgement. Decancq & Lugo (2009) survey the ways of setting weights and conclude that a researcher should state them openly and test whether the results depend on them.
 
@@ -191,7 +193,7 @@ This step is specific to this project. It keeps every PUMA total equal to the su
 
 ### Which tables
 
-`data-pipeline/tract_tables.yaml` lists 90 counts from 23 tables: age by sex, group quarters, race and ethnicity, country of birth, language, marital status, education, school enrollment, employment, occupation, commuting, poverty, disability, veterans, household type, children, income, food stamps, tenure, building type, year built, heating fuel and vehicles. The same tables serve every subpopulation.
+`data-pipeline/config/tract_tables.yaml` lists 90 counts from 23 tables: age by sex, group quarters, race and ethnicity, country of birth, language, marital status, education, school enrollment, employment, occupation, commuting, poverty, disability, veterans, household type, children, income, food stamps, tenure, building type, year built, heating fuel and vehicles. The same tables serve every subpopulation.
 
 A table that cannot be downloaded, is zero in every tract, or lacks a count or margin of error for any tract stops the service from starting.
 
@@ -246,8 +248,8 @@ The scale is the same for every subpopulation, so a smaller subpopulation has fe
 |---|---|
 | `web/lib/library.json` | Every condition, answer, weight and threshold |
 | `data-pipeline/data_prep.py` | Downloads the survey and joins people to households |
-| `data-pipeline/scoring.py` | Decides who belongs to a subpopulation |
-| `data-pipeline/tract_tables.yaml`, `tract_tables.py`, `allocation.py` | Place households in tracts |
+| `data-pipeline/scoring.py`, `config/code_groups.yaml` | Decide who belongs to a subpopulation |
+| `data-pipeline/config/tract_tables.yaml`, `tract_tables.py`, `allocation.py` | Place households in tracts |
 | `web/components/MapView.tsx` | Draws the map |
 
 The steps are in [data-pipeline/README.md](data-pipeline/README.md). There is no randomness in the calculation. Only the position of each dot inside its tract is random.
@@ -262,8 +264,10 @@ The steps are in [data-pipeline/README.md](data-pipeline/README.md). There is no
 - Department for Work and Pensions. (2024). *Households below average income series: quality and methodology information report FYE 2023*. https://www.gov.uk/government/statistics/households-below-average-income-for-financial-years-ending-1995-to-2023/households-below-average-income-series-quality-and-methodology-information-report-fye-2023
 - Duncan, O. D., & Duncan, B. (1955). A methodological analysis of segregation indexes. *American Sociological Review*, 20(2), 210–217. https://doi.org/10.2307/2088328
 - Eastman, J. R. (1999). Multi-criteria evaluation and GIS. In P. A. Longley, M. F. Goodchild, D. J. Maguire, & D. W. Rhind (Eds.), *Geographical Information Systems* (2nd ed., pp. 493–502). Wiley. https://www.geos.ed.ac.uk/~gisteac/gis_book_abridged/files/ch35.pdf
+- Franks, C. (2023). Propositional logic. In E. N. Zalta & U. Nodelman (Eds.), *The Stanford Encyclopedia of Philosophy*. https://plato.stanford.edu/entries/logic-propositional/
 - Freeman, L. (2005). Displacement or succession? Residential mobility in gentrifying neighborhoods. *Urban Affairs Review*, 40(4), 463–491. https://doi.org/10.1177/1078087404273341
 - Gini, C. (1912). *Variabilità e mutabilità*. Bologna: C. Cuppini.
+- Lefebvre, C., Glanville, J., Briscoe, S., Featherstone, R., Littlewood, A., Metzendorf, M.-I., Noel-Storr, A., Paynter, R., Rader, T., Thomas, J., & Wieland, L. S. (2025). Searching for and selecting studies. In J. P. T. Higgins et al. (Eds.), *Cochrane Handbook for Systematic Reviews of Interventions* (version 6.5.1, ch. 4). Cochrane. https://www.cochrane.org/authors/handbooks-and-manuals/handbook/current/chapter-04
 - Nagle, N. N., Buttenfield, B. P., Leyk, S., & Spielman, S. (2014). Dasymetric modeling and uncertainty. *Annals of the Association of American Geographers*, 104(1), 80–95. https://pmc.ncbi.nlm.nih.gov/articles/PMC4109831/
 - Saisana, M., Saltelli, A., & Tarantola, S. (2005). Uncertainty and sensitivity analysis techniques as tools for the quality assessment of composite indicators. *Journal of the Royal Statistical Society: Series A*, 168(2), 307–323. https://doi.org/10.1111/j.1467-985X.2005.00350.x
 - Schreiner, M. (2011). *A simple poverty scorecard for Timor-Leste*. Microfinance Risk Management. https://www.findevgateway.org/sites/default/files/publications/files/mfg-en-paper-a-simple-poverty-scorecard-for-timor-leste-sep-2011.pdf

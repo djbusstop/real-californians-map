@@ -19,7 +19,9 @@ _DATA_PIPELINE_DIR = Path(__file__).resolve().parent.parent
 if str(_DATA_PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(_DATA_PIPELINE_DIR))
 
-from data_prep import CACHE, CONFIG, _download  # noqa: E402
+from data_prep import _download  # noqa: E402
+from paths import CENSUS_CACHE, LIBRARY  # noqa: E402
+from scoring import CODE_GROUPS  # noqa: E402
 
 DICTIONARY_URL = (
     "https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/"
@@ -42,13 +44,15 @@ def read_dictionary(text: str) -> dict[str, dict[int, str]]:
 
 
 def main() -> int:
-    path = _download(DICTIONARY_URL, CACHE / "pums_dictionary_2019_2023.txt")
+    path = _download(DICTIONARY_URL, CENSUS_CACHE / "pums_dictionary_2019_2023.txt")
     dictionary = read_dictionary(path.read_text(encoding="latin-1"))
     unknown = 0
-    for subpopulation in json.loads(CONFIG.read_text()):
+    for subpopulation in json.loads(LIBRARY.read_text()):
         print(f"\n{subpopulation['name']}")
         conditions = [
-            (c["field"], c, "required") for c in subpopulation["required"]
+            (c["field"], c, "required, any of these" if "any" in entry else "required")
+            for entry in subpopulation["required"]
+            for c in entry.get("any", [entry])
         ] + [
             (trait["field"], answer, f"weight {answer['weight']}")
             for trait in subpopulation.get("optional", [])
@@ -57,10 +61,14 @@ def main() -> int:
         for field, cond, role in conditions:
             op, value = cond["op"], cond["value"]
             print(f"  {field} {op} {value}  ({role})")
-            if field not in dictionary or op not in {"eq", "in", "gte", "lte"}:
+            if op in CODE_GROUPS:
+                labels = {number: group["name"] for number, group in CODE_GROUPS[op].items()}
+            elif field in dictionary and op in {"eq", "in", "gte", "lte"}:
+                labels = dictionary[field]
+            else:
                 continue
             for code in value if isinstance(value, list) else [value]:
-                label = dictionary[field].get(code)
+                label = labels.get(code)
                 unknown += label is None
                 print(f"      {code}: {label or '*** NO SUCH CODE ***'}")
     return 1 if unknown else 0

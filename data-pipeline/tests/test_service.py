@@ -75,6 +75,13 @@ class TestCanonicalSubpopulationHash(unittest.TestCase):
             canonical_subpopulation_hash(a), canonical_subpopulation_hash(b)
         )
 
+    def test_any_is_hashed_apart_from_and_whatever_its_order(self):
+        adult = {"field": "AGEP", "op": "gte", "value": 18}
+        man = {"field": "SEX", "op": "eq", "value": 1}
+        either = canonical_subpopulation_hash({"required": [{"any": [adult, man]}]})
+        self.assertEqual(either, canonical_subpopulation_hash({"required": [{"any": [man, adult]}]}))
+        self.assertNotEqual(either, canonical_subpopulation_hash({"required": [adult, man]}))
+
     def test_in_value_order_does_not_affect_hash(self):
         """`in` is order-insensitive — [1,2,3] and [3,2,1] mean the same
         thing. _normalize_value sorts these before hashing."""

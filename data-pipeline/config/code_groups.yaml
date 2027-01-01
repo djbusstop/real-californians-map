@@ -1,0 +1,62 @@
+# Occupation and industry groups, as first and last PUMS code.
+#
+# PUMS has its own 4-digit codes for occupation (OCCP) and industry (INDP), so a
+# group cannot be worked out from the number. Each top-level key is an operator
+# that a definition can use, and takes a list of the group numbers under it.
+#
+# Codes:   https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2019-2023.txt
+# Groups:  https://www.bls.gov/soc/2018/major_groups.htm (SOC 2018)
+#          https://www.census.gov/programs-surveys/economic-census/year/2022/guidance/understanding-naics.html (NAICS 2022)
+#
+# tests/test_inputs.py compares every code with the SOC and NAICS codes in the
+# survey. Code 9920 is in no group: unemployed, last worked 5 or more years ago
+# or never.
+
+occupation_soc_major:
+  11: {name: Management, codes: [10, 440]}
+  13: {name: Business and financial operations, codes: [500, 960]}
+  15: {name: Computer and mathematical, codes: [1005, 1240]}
+  17: {name: Architecture and engineering, codes: [1305, 1560]}
+  19: {name: "Life, physical, and social science", codes: [1600, 1980]}
+  21: {name: Community and social service, codes: [2001, 2060]}
+  23: {name: Legal, codes: [2100, 2180]}
+  25: {name: Educational instruction and library, codes: [2205, 2555]}
+  27: {name: "Arts, design, entertainment, sports, and media", codes: [2600, 2920]}
+  29: {name: Healthcare practitioners and technical, codes: [3000, 3550]}
+  31: {name: Healthcare support, codes: [3601, 3655]}
+  33: {name: Protective service, codes: [3700, 3960]}
+  35: {name: Food preparation and serving related, codes: [4000, 4160]}
+  37: {name: Building and grounds cleaning and maintenance, codes: [4200, 4255]}
+  39: {name: Personal care and service, codes: [4330, 4655]}
+  41: {name: Sales and related, codes: [4700, 4965]}
+  43: {name: Office and administrative support, codes: [5000, 5940]}
+  45: {name: "Farming, fishing, and forestry", codes: [6005, 6130]}
+  47: {name: Construction and extraction, codes: [6200, 6950]}
+  49: {name: "Installation, maintenance, and repair", codes: [7000, 7640]}
+  51: {name: Production, codes: [7700, 8990]}
+  53: {name: Transportation and material moving, codes: [9005, 9760]}
+  55: {name: Military specific, codes: [9800, 9830]}
+
+# NAICS gives three sectors a span of numbers: 31-33, 44-45 and 48-49. Here each
+# goes by its first number. The armed forces are in 92, as in NAICS.
+industry_naics:
+  11: {name: "Agriculture, forestry, fishing and hunting", codes: [170, 290]}
+  21: {name: "Mining, quarrying, and oil and gas extraction", codes: [370, 490]}
+  22: {name: Utilities, codes: [570, 690]}
+  23: {name: Construction, codes: [770, 770]}
+  31: {name: Manufacturing, codes: [1070, 3990]}
+  42: {name: Wholesale trade, codes: [4070, 4590]}
+  44: {name: Retail trade, codes: [4670, 5791]}
+  48: {name: Transportation and warehousing, codes: [6070, 6390]}
+  51: {name: Information, codes: [6470, 6781]}
+  52: {name: Finance and insurance, codes: [6871, 6992]}
+  53: {name: Real estate and rental and leasing, codes: [7071, 7190]}
+  54: {name: "Professional, scientific, and technical services", codes: [7270, 7490]}
+  55: {name: Management of companies and enterprises, codes: [7570, 7570]}
+  56: {name: Administrative and support and waste management and remediation services, codes: [7580, 7790]}
+  61: {name: Educational services, codes: [7860, 7890]}
+  62: {name: Health care and social assistance, codes: [7970, 8470]}
+  71: {name: "Arts, entertainment, and recreation", codes: [8561, 8590]}
+  72: {name: Accommodation and food services, codes: [8660, 8690]}
+  81: {name: Other services (except public administration), codes: [8770, 9290]}
+  92: {name: Public administration, codes: [9370, 9870]}

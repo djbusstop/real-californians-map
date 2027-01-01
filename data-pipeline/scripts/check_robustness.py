@@ -33,7 +33,8 @@ _DATA_PIPELINE_DIR = Path(__file__).resolve().parent.parent
 if str(_DATA_PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(_DATA_PIPELINE_DIR))
 
-from data_prep import CONFIG, fetch_pums  # noqa: E402
+from data_prep import fetch_pums  # noqa: E402
+from paths import LIBRARY  # noqa: E402
 from scoring import (  # noqa: E402
     DEFAULT_MEMBERSHIP_THRESHOLD,
     eval_condition,
@@ -49,7 +50,7 @@ def main() -> None:
     pums = fetch_pums()
     random = np.random.default_rng(0)
     print(f"\n{'':28s}{'members':>10s}  {'change':16s}{'size':>7s}{'same people':>13s}{'moved':>7s}")
-    for subpopulation in json.loads(CONFIG.read_text()):
+    for subpopulation in json.loads(LIBRARY.read_text()):
         optional = subpopulation.get("optional", [])
         if not optional:
             print(

@@ -21,17 +21,27 @@ import json
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional, Union
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Discriminator,
+    Field,
+    Tag,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from data_prep import HOUSING_VARS, PERSON_VARS
-from scoring import CODE_RANGES
+from paths import SUBPOPULATION_CACHE
+from scoring import CODE_GROUPS
 from service import (
     ServerState,
     canonical_subpopulation_hash,
@@ -42,12 +52,6 @@ from service import (
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
-
-# Cache directory for subpopulation responses. One file per subpopulation
-# definition (``response_<hash>.json``) holds the full response, about 350 KB.
-# The name depends only on the definition: delete the folder after changing the
-# data, the code or tract_tables.yaml.
-SUBPOPULATION_CACHE_DIR = Path(__file__).parent / "subpopulation_cache"
 
 # Known PUMS fields. The set is sourced from data_prep.PERSON_VARS +
 # HOUSING_VARS plus derived SAME_SEX. Used for early validation so we
@@ -62,8 +66,7 @@ KNOWN_OPS: set[str] = {
     "range",
     "gte",
     "lte",
-    "occupation_soc_major",
-    "industry_naics",
+    *CODE_GROUPS,
 }
 
 
@@ -107,7 +110,7 @@ class _Test(BaseModel):
 
     @model_validator(mode="after")
     def _validate_code_groups(self) -> _Test:
-        groups = CODE_RANGES.get(self.op)
+        groups = CODE_GROUPS.get(self.op)
         if groups is not None and not (
             isinstance(self.value, list) and all(v in list(groups) for v in self.value)
         ):
@@ -124,6 +127,27 @@ class Condition(_Test):
     See subpopulation_api_spec.md §2.4."""
 
     field: FieldName
+
+
+class AnyOf(BaseModel):
+    """Conditions of which a person must match at least one.
+    See subpopulation_api_spec.md §2.4."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    any: List[Condition] = Field(..., min_length=1)
+
+
+def _requirement_kind(entry: Any) -> str:
+    has_any = "any" in entry if isinstance(entry, dict) else isinstance(entry, AnyOf)
+    return "AnyOf" if has_any else "Condition"
+
+
+# Choosing by the `any` key, not by trial, gives one clear error for a bad entry.
+Requirement = Annotated[
+    Union[Annotated[Condition, Tag("Condition")], Annotated[AnyOf, Tag("AnyOf")]],
+    Discriminator(_requirement_kind),
+]
 
 
 class Answer(_Test):
@@ -145,7 +169,7 @@ class SubpopulationRequest(BaseModel):
     name: str
     vibe: str
     threshold: float = Field(default=0.5, gt=0, le=1)
-    required: List[Condition] = Field(..., min_length=1)
+    required: List[Requirement] = Field(..., min_length=1)
     optional: List[Trait] = []
     proxy_gap: Optional[str] = None
 
@@ -202,7 +226,7 @@ async def lifespan(app: FastAPI):
     About half a minute once the downloads are cached. The first run can take
     several minutes because of them.
     """
-    SUBPOPULATION_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    SUBPOPULATION_CACHE.mkdir(parents=True, exist_ok=True)
     print("[server] starting; loading ServerState...")
     app.state.server_state = ServerState.load()
     print("[server] ready")
@@ -230,7 +254,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-SUBPOPULATION_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+SUBPOPULATION_CACHE.mkdir(parents=True, exist_ok=True)
 
 
 # ---------------------------------------------------------------------------
@@ -240,7 +264,7 @@ SUBPOPULATION_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 def _response_path(subpopulation_hash: str) -> Path:
     """Disk location of the cached response for a given content hash."""
-    return SUBPOPULATION_CACHE_DIR / f"response_{subpopulation_hash}.json"
+    return SUBPOPULATION_CACHE / f"response_{subpopulation_hash}.json"
 
 
 # ---------------------------------------------------------------------------
@@ -303,7 +327,7 @@ def score(req: SubpopulationRequest, request: Request) -> SubpopulationResponse:
     # Persist the full response to disk so future cache hits are O(1).
     # Shape matches SubpopulationResponse exactly so we can model_validate the
     # file contents on hit without any reshaping. Best-effort: if the
-    # cache directory got removed (e.g. user did `rm -rf subpopulation_cache/`
+    # cache directory got removed (e.g. user did `rm -rf cache/subpopulations/`
     # to invalidate stale entries), we still serve the response and
     # accept that next request will recompute.
     try:
@@ -386,7 +410,8 @@ def _format_loc(loc: tuple) -> str | None:
     the dotted path "required[0].field" used in the spec error response."""
     parts: list[str] = []
     for p in loc:
-        if p == "body":
+        # Pydantic adds the kind of requirement, which is not part of the request.
+        if p in {"body", "Condition", "AnyOf"}:
             continue
         if isinstance(p, int):
             if parts:

@@ -45,7 +45,7 @@ Requests are accepted from any origin, without authentication.
 |---|---|---|---|
 | `name` | string | yes | Display name |
 | `vibe` | string | yes | Short description |
-| `required` | list of conditions | yes | Who is eligible. At least one |
+| `required` | list of conditions or `any` groups | yes | Who is eligible. At least one |
 | `optional` | list of traits | no | What earns points. Without any, everyone eligible is a member |
 | `threshold` | number | no | Share of the available points a member must earn, above 0 and up to 1. Default 0.5 |
 | `proxy_gap` | string | no | What the census cannot show about the subpopulation |
@@ -54,7 +54,7 @@ Only `required`, `optional` and `threshold` affect the result. Other keys are ig
 
 ### 2.3 How a person is scored
 
-A person is **eligible** if they meet every condition in `required`. For each trait in `optional`, they earn the weight of their best matching answer, or nothing. Their **fit** is the points earned divided by the sum of each trait's highest weight. An eligible person whose fit is at least `threshold` is a **member**. The sources for this rule are in METHODOLOGY.md, "Scoring".
+A person is **eligible** if they meet every entry in `required`. For each trait in `optional`, they earn the weight of their best matching answer, or nothing. Their **fit** is the points earned divided by the sum of each trait's highest weight. An eligible person whose fit is at least `threshold` is a **member**. The sources for this rule are in METHODOLOGY.md, "Scoring".
 
 ### 2.4 Conditions and traits
 
@@ -63,6 +63,20 @@ A **condition** has a `field`, an `op` and a `value`:
 ```json
 { "field": "AGEP", "op": "range", "value": [25, 65] }
 ```
+
+An entry in `required` is a condition, or `any` with a list of conditions, which is met when at least one of them is:
+
+```json
+"required": [
+  { "field": "AGEP", "op": "range", "value": [30, 40] },
+  { "any": [
+    { "field": "RACBLK", "op": "eq", "value": 1 },
+    { "field": "RACASN", "op": "eq", "value": 1 }
+  ] }
+]
+```
+
+This means aged 30 to 40, and Black or Asian. The conditions in `any` can be about different fields. An `any` cannot contain another, and every mix of AND and OR can be written without doing so (METHODOLOGY.md, "Sources for the rule").
 
 A **trait** has a `field` and one or more `answers`, each with an `op`, a `value` and a positive `weight`:
 
@@ -85,13 +99,13 @@ Each field can appear in only one trait. It can also appear in `required`. The f
 | `occupation_soc_major` | list of SOC major groups | is an occupation in one of them (`OCCP`) |
 | `industry_naics` | list of NAICS sectors | is an industry in one of them (`INDP`) |
 
-A blank field matches nothing. The occupation groups and industry sectors are listed in [fields.md](fields.md#work-and-commuting).
+A blank field matches nothing. The occupation groups and industry sectors are listed in [fields.md](fields.md#work-and-commuting). NAICS sectors 31–33, 44–45 and 48–49 go by 31, 44 and 48.
 
 ### 2.5 The subpopulation ID
 
 The ID is the first 12 characters of the SHA-256 hash of `threshold`, `required` and `optional`. These differences do not change it:
 
-- the order of conditions, traits, or answers within a trait
+- the order of entries in `required`, conditions within `any`, traits, or answers within a trait
 - the order of values, or repeated values, in `in`, `occupation_soc_major` and `industry_naics`
 - weights that are equal to two decimals, and thresholds that are equal to four
 - leaving out `threshold` instead of giving 0.5, or `optional` instead of an empty list
@@ -174,13 +188,13 @@ Only the first problem is reported.
 | `bad_value_shape` | The value is not a list of supported occupation groups or industry sectors |
 | `repeated_field` | A field is in more than one trait |
 | `bad_threshold` | The threshold is not above 0 and up to 1 |
-| `validation_error` | Anything else, such as a missing or non-positive weight |
+| `validation_error` | Anything else, such as a missing or non-positive weight, or an empty `any` |
 
 The values given to the other operators are not checked. A failure while scoring returns HTTP 500.
 
 ## 5. Saved results
 
-Each response is saved as `data-pipeline/subpopulation_cache/response_<id>.json`, about 350 KB, and returned the next time the same definition is sent. Results are not cleared automatically: delete the folder after changing the data, the code or `tract_tables.yaml`.
+Each response is saved as `data-pipeline/cache/subpopulations/response_<id>.json`, about 350 KB, and returned the next time the same definition is sent. Results are not cleared automatically: delete the folder after changing the data, the code or a file in `config/`.
 
 ## Reference
 

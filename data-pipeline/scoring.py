@@ -7,12 +7,33 @@ binary membership indicator, and added up by PUMA.
 
 Methodology references live in METHODOLOGY.md ("Scoring") and in each
 function's docstring.
+
+How `required` reads
+--------------------
+Every entry must hold. An entry is one condition, or `any` with a list of
+conditions, of which at least one must hold:
+
+    "required": [
+      {"field": "AGEP", "op": "range", "value": [30, 40]},
+      {"any": [
+        {"field": "RACBLK", "op": "eq", "value": 1},
+        {"field": "RACASN", "op": "eq", "value": 1}
+      ]}
+    ]
+
+    aged 30 to 40 AND (Black OR Asian, alone or in combination)
+
+`any` is for answers in different fields. For several answers to one field, use
+`in`: {"field": "TEN", "op": "in", "value": [3, 4]}.
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import yaml
+
+from paths import CONFIG
 
 
 # Default membership threshold τ. A PUMS record counts as a subpopulation
@@ -27,47 +48,10 @@ DEFAULT_MEMBERSHIP_THRESHOLD: float = 0.5
 # rather than spamming for every subpopulation that uses the same typo.
 _UNKNOWN_FIELDS_WARNED: set[str] = set()
 
-# First and last PUMS code in each SOC major group (OCCP) and NAICS sector
-# (INDP). PUMS uses its own 4-digit codes, so the group cannot be computed from
-# the number. Valid for 2019-2023; recheck when the PUMS vintage changes.
-# Official codes: https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2019-2023.txt
-# How these were checked: METHODOLOGY.md, "Coded answers".
-CODE_RANGES: dict[str, dict[int, tuple[int, int]]] = {
-    "occupation_soc_major": {
-        11: (10, 440),      # management
-        13: (500, 960),     # business and finance
-        15: (1005, 1240),   # computer and math
-        17: (1305, 1560),   # architecture and engineering
-        19: (1600, 1980),   # science
-        21: (2001, 2060),   # community and social service
-        23: (2100, 2180),   # legal
-        25: (2205, 2555),   # education and library
-        27: (2600, 2920),   # arts, design, media, sports
-        29: (3000, 3550),   # health care practitioners
-        31: (3601, 3655),   # health care support
-        33: (3700, 3960),   # protective service
-        35: (4000, 4160),   # food preparation and serving
-        37: (4200, 4255),   # cleaning and maintenance
-        39: (4330, 4655),   # personal care
-        41: (4700, 4965),   # sales
-        43: (5000, 5940),   # office support
-        45: (6005, 6130),   # farming, fishing, forestry
-        47: (6200, 6950),   # construction and extraction
-        49: (7000, 7640),   # installation and repair
-        51: (7700, 8990),   # production
-        53: (9005, 9760),   # transportation and moving
-        55: (9800, 9830),   # military
-    },
-    "industry_naics": {
-        11: (170, 290),     # agriculture
-        51: (6470, 6781),   # information
-        54: (7270, 7490),   # professional services
-        61: (7860, 7890),   # education
-        62: (7970, 8470),   # health care and social assistance
-        71: (8561, 8590),   # arts and recreation
-        72: (8660, 8690),   # accommodation and food
-    },
-}
+# Operators that match a group of codes: {operator: {group: {name, codes}}}.
+CODE_GROUPS: dict[str, dict[int, dict]] = yaml.safe_load(
+    (CONFIG / "code_groups.yaml").read_text()
+)
 
 
 def eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
@@ -77,9 +61,6 @@ def eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
     subpopulation still scores) but prints a warning once per unique missing field.
     Common cause: a typo in web/lib/library.json (e.g., AGEPP for AGEP).
     """
-    if cond.get("computed") == "modal":
-        # Special-cased upstream.
-        return pd.Series(0.0, index=df.index)
     field = cond["field"]
     if field not in df.columns:
         if field not in _UNKNOWN_FIELDS_WARNED:
@@ -105,26 +86,36 @@ def eval_condition(df: pd.DataFrame, cond: dict) -> pd.Series:
         return (series >= value).astype(float)
     if op == "lte":
         return (series <= value).astype(float)
-    if op in CODE_RANGES:
+    if op in CODE_GROUPS:
         match = pd.Series(False, index=df.index)
         for group in value:
-            if group not in CODE_RANGES[op]:
+            if group not in CODE_GROUPS[op]:
                 raise ValueError(f"{op} has no group {group!r}")
-            match |= series.between(*CODE_RANGES[op][group])
+            match |= series.between(*CODE_GROUPS[op][group]["codes"])
         return match.astype(float)
-    if op == "spanish":
-        # LANP code 1200 = Spanish in PUMS.
-        return (series == 1200).astype(float)
-    if op == "percentile_gte":
-        threshold = df[field].quantile(value / 100.0)
-        return (series >= threshold).astype(float)
     raise ValueError(f"Unknown operator: {op}")
+
+
+def meets_requirement(df: pd.DataFrame, entry: dict) -> pd.Series:
+    """True where one entry in `required` holds: a condition, or `any` of several.
+
+    An `any` never needs another inside it: every mix of AND and OR can be
+    written as an AND of ORs, its conjunctive normal form (Franks 2023, section
+    2.1.1), https://plato.stanford.edu/entries/logic-propositional/
+    Systematic reviews set out what they search for in the same form (Lefebvre et
+    al. 2025, section 4.4.2),
+    https://www.cochrane.org/authors/handbooks-and-manuals/handbook/current/chapter-04
+    """
+    met = pd.Series(False, index=df.index)
+    for cond in entry.get("any", [entry]):
+        met |= eval_condition(df, cond).astype(bool)
+    return met
 
 
 def score_subpopulation(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Series]:
     """Find who is eligible for a subpopulation, and how well each of them fits it.
 
-    Required conditions decide who is eligible and earn nothing. Each optional
+    Required entries decide who is eligible and earn nothing. Each optional
     trait is a question about one field. Its answers carry weights, and a record
     earns the highest weight among the answers it matches. The fit score is the
     points earned as a share of the most the traits can give.
@@ -132,7 +123,7 @@ def score_subpopulation(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Seri
     Returns
     -------
     gate : pd.Series[bool]
-        True if every required condition holds.
+        True if every required entry holds.
     fit_score : pd.Series[float]
         Between 0 and 1; 0 for records that are not eligible. A subpopulation with no
         optional traits has nothing left to score, so everyone eligible gets 1.
@@ -152,8 +143,8 @@ def score_subpopulation(df: pd.DataFrame, sub: dict) -> tuple[pd.Series, pd.Seri
     https://www.findevgateway.org/sites/default/files/publications/files/mfg-en-paper-a-simple-poverty-scorecard-for-timor-leste-sep-2011.pdf
     """
     gate = pd.Series(True, index=df.index)
-    for cond in sub["required"]:
-        gate &= eval_condition(df, cond).astype(bool)
+    for entry in sub["required"]:
+        gate &= meets_requirement(df, entry)
 
     points = pd.Series(0.0, index=df.index)
     available = 0.0

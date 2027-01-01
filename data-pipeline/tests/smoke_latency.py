@@ -23,10 +23,10 @@ _DATA_PIPELINE_DIR = Path(__file__).resolve().parent.parent
 if str(_DATA_PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(_DATA_PIPELINE_DIR))
 
+from paths import LIBRARY  # noqa: E402
 from service import ServerState, score_one_subpopulation  # noqa: E402
 
 
-LIBRARY_JSON = _DATA_PIPELINE_DIR.parent / "web" / "lib" / "library.json"
 LATENCY_TARGET_S = 60.0
 TEST_SUBPOPULATION_ID = "queer_leftist"
 
@@ -39,14 +39,14 @@ def main() -> int:
     print(f"ServerState load: {t_load:.1f}s", flush=True)
     print(flush=True)
 
-    library = json.loads(LIBRARY_JSON.read_text())
+    library = json.loads(LIBRARY.read_text())
     try:
         test_subpopulation = next(
             s for s in library if s["id"] == TEST_SUBPOPULATION_ID
         )
     except StopIteration:
         print(
-            f"ERROR: subpopulation {TEST_SUBPOPULATION_ID!r} not in {LIBRARY_JSON}; "
+            f"ERROR: subpopulation {TEST_SUBPOPULATION_ID!r} not in {LIBRARY}; "
             f"either change TEST_SUBPOPULATION_ID or check the library file.",
             file=sys.stderr,
         )

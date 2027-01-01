@@ -8,7 +8,7 @@ service is not on the runtime path.
 Resolution order per subpopulation:
 
   1. Compute the canonical content hash via service.canonical_subpopulation_hash.
-  2. If data-pipeline/subpopulation_cache/response_<hash>.json already exists,
+  2. If data-pipeline/cache/subpopulations/response_<hash>.json already exists,
      use it. The disk cache is already a complete /score response.
   3. Otherwise call service.score_one_subpopulation() directly, in-process,
      and persist the result. ServerState is loaded lazily on the
@@ -16,7 +16,7 @@ Resolution order per subpopulation:
      skipped entirely.
 
 The script and the live FastAPI service share the same scoring code
-path and the same on-disk subpopulation_cache, so a result generated either
+path and the same saved results, so a result generated either
 way is bit-identical.
 
 Run from anywhere:
@@ -36,6 +36,7 @@ _DATA_PIPELINE_DIR = Path(__file__).resolve().parent.parent
 if str(_DATA_PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(_DATA_PIPELINE_DIR))
 
+from paths import LIBRARY, SUBPOPULATION_CACHE  # noqa: E402
 from service import (  # noqa: E402
     ServerState,
     canonical_subpopulation_hash,
@@ -43,8 +44,6 @@ from service import (  # noqa: E402
 )
 
 _PROJECT_ROOT = _DATA_PIPELINE_DIR.parent
-LIBRARY_PATH = _PROJECT_ROOT / "web" / "lib" / "library.json"
-SUBPOPULATION_CACHE_DIR = _DATA_PIPELINE_DIR / "subpopulation_cache"
 OUT_DIR = _PROJECT_ROOT / "web" / "public" / "data" / "subpopulations"
 
 
@@ -64,15 +63,15 @@ class _LazyServerState:
 
 
 def main() -> int:
-    library = json.loads(LIBRARY_PATH.read_text())
+    library = json.loads(LIBRARY.read_text())
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     lazy_state = _LazyServerState()
 
     hits = 0
     misses_filled = 0
 
-    print(f"[generate] library: {LIBRARY_PATH}")
-    print(f"[generate] cache:   {SUBPOPULATION_CACHE_DIR}")
+    print(f"[generate] library: {LIBRARY}")
+    print(f"[generate] cache:   {SUBPOPULATION_CACHE}")
     print(f"[generate] out:     {OUT_DIR}")
     print(f"[generate] {len(library)} subpopulations")
     print()
@@ -84,7 +83,7 @@ def main() -> int:
         # only read threshold / required / optional / name; any other fields
         # (color, the library's own id) are silently ignored.
         subpopulation_hash = canonical_subpopulation_hash(subpopulation)
-        cache_file = SUBPOPULATION_CACHE_DIR / f"response_{subpopulation_hash}.json"
+        cache_file = SUBPOPULATION_CACHE / f"response_{subpopulation_hash}.json"
 
         if cache_file.exists():
             print(f"[hit ] {library_id:30s} {subpopulation_hash}")
@@ -97,7 +96,7 @@ def main() -> int:
             )
             state = lazy_state.get()
             payload = score_one_subpopulation(state, subpopulation)
-            # Persist into the subpopulation_cache so future runs of this
+            # Persist into cache/subpopulations so future runs of this
             # script (and any live service started from the same
             # working directory) short-circuit at the cache check.
             cache_file.parent.mkdir(parents=True, exist_ok=True)

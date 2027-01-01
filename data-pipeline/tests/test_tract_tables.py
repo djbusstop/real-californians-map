@@ -2,8 +2,8 @@
 
 A wrong code, a wrong cell or unadjusted dollars would still draw a map. This
 compares every group in tract_tables.yaml with the Census Bureau's own statewide
-total. It reads the real data in cache/, so run data_prep.py first; tables not
-cached yet are downloaded.
+total. It reads the real data in cache/census/, so run data_prep.py first; tables
+not cached yet are downloaded.
 """
 
 from __future__ import annotations
@@ -18,7 +18,8 @@ if str(_DATA_PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(_DATA_PIPELINE_DIR))
 
 import tract_tables  # noqa: E402
-from data_prep import CACHE, fetch_pums, fetch_tract_puma_crosswalk  # noqa: E402
+from data_prep import fetch_pums, fetch_tract_puma_crosswalk  # noqa: E402
+from paths import CENSUS_CACHE  # noqa: E402
 
 # The public survey file is a subsample of the one behind the tables, so totals
 # differ slightly. The largest gap when this was written was 1.6%.
@@ -26,7 +27,7 @@ TOLERANCE = 0.03
 
 
 class TestTractTables(unittest.TestCase):
-    @unittest.skipUnless((CACHE / "pums_ca.parquet").exists(), "needs the PUMS file")
+    @unittest.skipUnless((CENSUS_CACHE / "pums_ca.parquet").exists(), "needs the PUMS file")
     def test_survey_totals_match_the_published_totals(self):
         groups = tract_tables.load_groups()
         tracts = fetch_tract_puma_crosswalk()["tract_geoid"].tolist()

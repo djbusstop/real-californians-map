@@ -1,6 +1,6 @@
 # Survey fields
 
-The fields a subpopulation definition can use, as loaded by `data-pipeline/pums_fields.yaml`. Codes and meanings come from the Census Bureau's [2019–2023 PUMS data dictionary](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2019-2023.txt), which has the full wording. Long code lists are in the [PUMS code lists](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/code_lists/ACSPUMS2019_2023CodeLists.xlsx).
+The fields a subpopulation definition can use, as loaded by `data-pipeline/config/pums_fields.yaml`. Codes and meanings come from the Census Bureau's [2019–2023 PUMS data dictionary](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/PUMS_Data_Dictionary_2019-2023.txt), which has the full wording. Long code lists are in the [PUMS code lists](https://www2.census.gov/programs-surveys/acs/tech_docs/pums/code_lists/ACSPUMS2019_2023CodeLists.xlsx).
 
 - Dollar fields are in 2023 dollars.
 - A field is blank for people the question does not apply to, such as commuting for people without a job. A blank matches no condition and earns no points.
@@ -92,7 +92,7 @@ All use 1 yes, 2 no.
 | `ESR` | Employment status | 1 at work, 2 has a job but not at work, 3 unemployed, 4 armed forces at work, 5 armed forces not at work, 6 not in the labor force |
 | `COW` | Class of worker | 1 private company, 2 nonprofit, 3 local government, 4 state government, 5 federal government, 6 self-employed, not incorporated, 7 self-employed, incorporated, 8 unpaid in a family business, 9 unemployed and last worked 5 or more years ago or never |
 | `OCCP` | Occupation | Use `occupation_soc_major`: 11 management, 13 business and finance, 15 computer and math, 17 engineering, 19 science, 21 community and social service, 23 legal, 25 education, 27 arts and media, 29 healthcare, 31 healthcare support, 33 protective service, 35 food service, 37 cleaning and grounds, 39 personal care, 41 sales, 43 office, 45 farming, 47 construction, 49 repair, 51 production, 53 transportation and moving, 55 military |
-| `INDP` | Industry | Use `industry_naics`: 11 agriculture, 51 information, 54 professional services, 61 education, 62 healthcare and social assistance, 71 arts and recreation, 72 hotels and restaurants |
+| `INDP` | Industry | Use `industry_naics`: 11 agriculture, 21 mining, oil and gas, 22 utilities, 23 construction, 31 manufacturing, 42 wholesale, 44 retail, 48 transportation and warehousing, 51 information, 52 finance and insurance, 53 real estate and rental, 54 professional services, 55 management of companies, 56 administrative, support and waste services, 61 education, 62 healthcare and social assistance, 71 arts and recreation, 72 hotels and restaurants, 81 other services, 92 public administration and armed forces |
 | `WKHP` | Usual hours per week | 1–99 |
 | `WKL` | When last worked | 1 past 12 months, 2 1–5 years ago, 3 over 5 years ago or never |
 | `JWTRNS` | Travel to work | 1 car, truck or van, 2 bus, 3 subway, 4 commuter rail, 5 light rail, 6 ferry, 7 taxi, 8 motorcycle, 9 bicycle, 10 walked, 11 worked from home, 12 other |

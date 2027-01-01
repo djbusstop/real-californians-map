@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import re
-from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
@@ -17,7 +16,7 @@ import pandas as pd
 import requests
 import yaml
 
-from data_prep import CACHE
+from paths import CENSUS_CACHE, CONFIG
 from scoring import eval_condition
 
 CENSUS_API = "https://api.census.gov/data/"
@@ -44,7 +43,7 @@ class TableError(RuntimeError):
 
 
 def load_groups() -> list[Group]:
-    config = yaml.safe_load(Path(__file__).with_name("tract_tables.yaml").read_text())
+    config = yaml.safe_load((CONFIG / "tract_tables.yaml").read_text())
     groups = []
     for table, spec in config.items():
         households = spec.get("count") == "households"
@@ -58,7 +57,7 @@ def load_groups() -> list[Group]:
 
 def fetch_table(table: str, dataset: str = ACS_TABLES) -> pd.DataFrame:
     """The numbers in one Census table for every California tract, cached on disk."""
-    cached = CACHE / f"{dataset.replace('/', '_')}_{table}.parquet"
+    cached = CENSUS_CACHE / f"{dataset.replace('/', '_')}_{table}.parquet"
     if cached.exists():
         return pd.read_parquet(cached)
 
