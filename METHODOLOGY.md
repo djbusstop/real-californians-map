@@ -89,6 +89,7 @@ An answer can equal a value, be one of several, fall in a range, be at least or 
 | **Absolutely evil dads** | Employed married men aged 50–70, with an income of $100,000 or more, who are the householder or the householder's husband | Four or more cars (3), or three (2); drives to work (2); married at least twice (2); five or more bedrooms (2); income of $200,000 or more (2); management, finance, engineering or law job (2) | 0.57 |
 | **California hillbilly** | Aged 25 or over, no college, in a mobile home or detached house on an acre or more | Ten acres or more (3); three or more vehicles (2); income of $22,000 or less (2) | 0.42 |
 | **Down and out homies** | Aged 25–55, disabled, on public health coverage, at or below the poverty line | Difficulty concentrating, remembering or deciding (5); last worked over five years ago or never (3); income of $10,000 or less (3); income at or below half the poverty line (3); living in noninstitutional group quarters (3) | 0.45 |
+| **Disney adult** | Aged 25–45, divorced or never married, no one under 18 at home, and either renting alone for less than 30% of income or the householder's child or grandchild | Public sector job (4); office or administrative job (3); income of $45,000–100,000 (2) | 0.55 |
 
 ### Rules the definitions follow
 

@@ -502,5 +502,55 @@
       {"field": "RELSHIPP", "op": "in", "value": [20, 23]}
     ],
     "proxy_gap": "Same-sex married couples who own or rent the home they live in: the householder and their spouse\n(RELSHIPP 20 and 23). Other married people in the same home, such as parents, are not counted.\nNeither are couples living in someone else's home, because the census only records how each person is\nrelated to the householder. Doesn't distinguish lesbian from gay-male couples."
+  },
+  {
+    "id": "disney_adult",
+    "name": "Disney adult",
+    "vibe": "stamps your permit, reads about sexy fairies at lunch, has a favorite churro cart",
+    "color": "#e3000f",
+    "threshold": 0.55,
+    "required": [
+      {"field": "AGEP", "op": "range", "value": [25, 45]},
+      {"field": "MAR", "op": "in", "value": [3, 5]},
+      {"field": "HUPAC", "op": "eq", "value": 4},
+      {"any": [
+        {"field": "HHT", "op": "in", "value": [4, 6]},
+        {"field": "RELSHIPP", "op": "in", "value": [25, 26, 27, 30]}
+      ]},
+      {"any": [
+        {"field": "GRPIP", "op": "lte", "value": 29},
+        {"field": "RELSHIPP", "op": "in", "value": [25, 26, 27, 30]}
+      ]}
+    ],
+    "optional": [
+      {"field": "COW", "answers": [
+        {"op": "in", "value": [3, 4, 5], "weight": 4}
+      ]},
+      {"field": "OCCP", "answers": [
+        {"op": "occupation_soc_major", "value": [43], "weight": 3}
+      ]},
+      {"field": "PINCP", "answers": [
+        {"op": "range", "value": [45000, 100000], "weight": 2}
+      ]},
+      {"field": "WKHP", "answers": [
+        {"op": "range", "value": [35, 45], "weight": 1.5}
+      ]},
+      {"field": "SCHL", "answers": [
+        {"op": "in", "value": [18, 19, 20, 21], "weight": 1.5}
+      ]},
+      {"field": "JWTRNS", "answers": [
+        {"op": "eq", "value": 1, "weight": 1}
+      ]},
+      {"field": "DREM", "answers": [
+        {"op": "eq", "value": 1, "weight": 1}
+      ]},
+      {"field": "MULTG", "answers": [
+        {"op": "eq", "value": 2, "weight": 1}
+      ]},
+      {"field": "POBP", "answers": [
+        {"op": "eq", "value": 6, "weight": 0.5}
+      ]}
+    ],
+    "proxy_gap": "Theme parks, friends, holidays, reading, confidence and body size are not in the census. An income of $45,000 to\n$100,000 stands in for holiday money. People living alone must rent for less than 30% of their income; people in a\nparent's or grandparent's home are counted whatever that home costs. Difficulty concentrating, remembering or deciding\n(DREM) covers any physical, mental or emotional condition. It does not identify autism, which the survey does not ask about.\nTeachers in public schools count as public sector."
   }
 ]
